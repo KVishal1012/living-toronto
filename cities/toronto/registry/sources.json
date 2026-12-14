@@ -1,0 +1,98 @@
+[
+  {
+    "id": "transit-ttc",
+    "name": "TTC buses and streetcars",
+    "provider": "Toronto Transit Commission (TTC)",
+    "category": "transit",
+    "docs": "https://open.toronto.ca/dataset/ttc-bustime-real-time-next-vehicle-arrival-nvas/",
+    "endpoint": "https://bustime.ttc.ca/gtfsrt/vehicles",
+    "dataType": "GTFS-realtime vehicle positions protobuf + static GTFS routes",
+    "coverage": "City of Toronto surface transit network",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 15 s",
+    "updateFrequency": "seconds",
+    "observedLatency": null,
+    "license": "Open Government Licence – Toronto (City of Toronto Open Data)",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200, 131 kB protobuf (1,813 vehicles; 1,592 matched to completegtfs.zip routes including 223 streetcars)"
+    },
+    "limitations": "Subway trains do not publish positions in the BusTime GTFS-RT feed; buses and streetcars only.",
+    "adapter": "cities/toronto/adapters/transit/ttc.ts"
+  },
+  {
+    "id": "bikeshare-toronto",
+    "name": "Bike Share Toronto stations",
+    "provider": "Bike Share Toronto / Toronto Parking Authority",
+    "category": "transit",
+    "docs": "https://open.toronto.ca/dataset/bike-share-toronto/",
+    "endpoint": "https://tor.publicbikesystem.net/ube/gbfs/v1/en/station_status.json",
+    "dataType": "GBFS v1 JSON (station_information and station_status)",
+    "coverage": "Toronto (1,084 stations)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 60 s",
+    "updateFrequency": "minute",
+    "observedLatency": null,
+    "license": "Open Government Licence – Toronto",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200, 1,084 stations with mechanical, e-bike and dock availability"
+    },
+    "limitations": "Stations outside the baked map bounds are filtered out.",
+    "adapter": "cities/toronto/adapters/transit/bikeshare.ts"
+  },
+  {
+    "id": "water-toronto",
+    "name": "Lake Ontario water level at Toronto Harbour",
+    "provider": "Fisheries and Oceans Canada / Canadian Hydrographic Service (IWLS)",
+    "category": "water",
+    "docs": "https://api-iwls.dfo-mpo.gc.ca/",
+    "endpoint": "https://api-iwls.dfo-mpo.gc.ca/api/v1/stations/5cebf1e43d0f4a073c4bc3e5/data",
+    "dataType": "JSON three-minute official water level observations (wlo)",
+    "coverage": "Toronto Harbour, CHS station 13320",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 6 min",
+    "updateFrequency": "3 min",
+    "observedLatency": null,
+    "license": "Open Government Licence – Canada",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200; 60 observations in 3 h, latest 0.513 m above Chart Datum"
+    },
+    "limitations": "Great Lakes water level changes slowly except during seiches or storm surges; levelMsl is referenced to ~0.60 m above Chart Datum.",
+    "adapter": "cities/toronto/adapters/water/lake-ontario.ts"
+  },
+  {
+    "id": "eccc-alerts",
+    "name": "Environment Canada weather alerts",
+    "provider": "Environment and Climate Change Canada (MSC GeoMet)",
+    "category": "weather",
+    "docs": "https://api.weather.gc.ca/",
+    "endpoint": "https://api.weather.gc.ca/collections/weather-alerts/items",
+    "dataType": "OGC API Features GeoJSON",
+    "coverage": "Greater Toronto bounding box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 2 min",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Open Government Licence – Canada",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200 GeoJSON; active and ended alert polygons decoded cleanly"
+    },
+    "limitations": "Ended alerts remain in the GeoMet collection briefly and are filtered out by status_en and end time.",
+    "adapter": "cities/toronto/adapters/env/alerts.ts"
+  }
+]

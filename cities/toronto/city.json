@@ -1,0 +1,96 @@
+{
+  "v": 1,
+  "id": "toronto",
+  "name": "Toronto",
+  "title": "Living Toronto",
+  "region": "Greater Toronto",
+  "description": "A live 3D miniature of Toronto driven by TTC transit, Lake Ontario gauges, flights, ships, Bike Share and Environment Canada.",
+  "tz": "America/Toronto",
+  "units": "metric",
+  "center": { "lat": 43.6532, "lon": -79.3832 },
+  "bounds": { "south": 43.54, "west": -79.68, "north": 43.84, "east": -79.12 },
+  "sea": [43.54, -79.65, 43.76, -79.12],
+  "air": { "lat": 43.68, "lon": -79.63, "nm": 45 },
+  "airport": {
+    "icao": "CYYZ",
+    "iata": "YYZ",
+    "name": "Toronto Pearson",
+    "lat": 43.6759,
+    "lon": -79.6294,
+    "groundM": 173,
+    "geoidM": -36,
+    "runways": [
+      ["05", 43.67417, -79.66408, "23", 43.695161, -79.633597],
+      ["06L", 43.661049, -79.623428, "24R", 43.679373, -79.596845],
+      ["06R", 43.65829849243164, -79.6219253540039, "24L", 43.675289154052734, -79.59723663330078],
+      ["15L", 43.692818, -79.643306, "33R", 43.670805, -79.614553],
+      ["15R", 43.686077, -79.652704, "33L", 43.667989, -79.629087]
+    ]
+  },
+  "transit": [
+    {
+      "id": "ttc",
+      "name": "TTC",
+      "vehicles": "https://bustime.ttc.ca/gtfsrt/vehicles",
+      "gtfs": "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/b811ead4-6eaf-4adb-8408-d389fb5a069c/resource/c920e221-7a1c-488b-8c5b-6d8cd4e85eaf/download/completegtfs.zip"
+    }
+  ],
+  "view": {
+    "open": { "x": -50, "z": 800, "dist": 4400, "az": 338, "tilt": 24 },
+    "openPhone": { "x": -50, "z": 800, "dist": 5800, "az": 338, "tilt": 27 }
+  },
+  "places": [
+    ["CN Tower & Downtown", { "x": -315, "z": 1178, "dist": 3200, "az": 335, "tilt": 26 }],
+    ["Whole city", { "x": -1500, "z": -500, "dist": 48000, "az": 0, "tilt": 50 }],
+    ["Financial District", { "x": 177, "z": 522, "dist": 2600, "az": 330, "tilt": 34 }],
+    ["Toronto Harbour & Islands", { "x": 419, "z": 3466, "dist": 5400, "az": 345, "tilt": 24 }],
+    ["Billy Bishop Airport", { "x": -1049, "z": 2855, "dist": 3000, "az": 30, "tilt": 28 }],
+    ["Pearson Airport", { "x": -19490, "z": -2722, "dist": 7000, "az": 320, "tilt": 32 }],
+    ["Distillery & Port Lands", { "x": 1904, "z": 322, "dist": 2800, "az": 300, "tilt": 34 }],
+    ["Queen's Park & U of T", { "x": -1008, "z": -1078, "dist": 2400, "az": 15, "tilt": 36 }],
+    ["Yorkville", { "x": -815, "z": -1967, "dist": 2200, "az": 20, "tilt": 36 }],
+    ["High Park", { "x": -6494, "z": 744, "dist": 3200, "az": 20, "tilt": 32 }],
+    ["Humber Bay", { "x": -8051, "z": 4022, "dist": 4800, "az": 330, "tilt": 26 }],
+    ["Scarborough Bluffs", { "x": 12278, "z": -5811, "dist": 5200, "az": 340, "tilt": 24 }]
+  ],
+  "labels": {
+    "water": [
+      ["Lake Ontario", 2678, 7577, 120],
+      ["Toronto Harbour", 662, 2244, 24],
+      ["Inner Harbour", 16, 1855, 12],
+      ["Humber Bay", -8051, 4022, 24],
+      ["Toronto Islands", 581, 3744, 16],
+      ["Don River", 2436, -311, 10],
+      ["Humber River", -7406, 1689, 12]
+    ],
+    "squares": "^(Yonge-Dundas|Sankofa|Nathan Phillips|Mel Lastman|St\\. Lawrence|Union|Spadina|Bloor-Yonge|Queen's Park|Harbourfront|Distillery)\\b"
+  },
+  "text": {
+    "bikeshare": "Bike Share Toronto",
+    "layers": { "bikes": "Bike Share Toronto docks" },
+    "picture": "Downtown Toronto, CN Tower and Toronto Harbour as a 3D miniature",
+    "searchHint": "Try “CN Tower”, “501”, “Pearson”, “Bike Share” or “Lake Ontario”.",
+    "more": [
+      "Watch TTC buses and streetcars move along their routes across Toronto, or follow flights approaching Pearson and Billy Bishop.",
+      "Click a bus, streetcar, vessel or aircraft and choose Ride along to travel behind it.",
+      "Check the Toronto Harbour water level gauge and active Environment and Climate Change Canada weather alerts."
+    ],
+    "buildingCore": "Footprint & height: OpenStreetMap and Overture Maps",
+    "buildingRest": "Footprint & height: OpenStreetMap and Overture Maps",
+    "form": "City form is from OpenStreetMap, Overture Maps and open elevation data; colors, windows and trees are stylized.",
+    "credits": [
+      "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+      " and Overture Maps Foundation. Neighbourhoods & transit schedules: ", ["City of Toronto Open Data", "https://open.toronto.ca/"],
+      " and ", ["TTC", "https://www.ttc.ca/"],
+      ". Bike Share: ", ["Bike Share Toronto", "https://bikesharetoronto.com/"],
+      ". Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). ",
+      "Weather & water: ", ["Environment and Climate Change Canada", "https://api.weather.gc.ca/"],
+      ", ", ["Fisheries and Oceans Canada (CHS IWLS)", "https://api-iwls.dfo-mpo.gc.ca/"],
+      " and ", ["Open-Meteo", "https://open-meteo.com/"], " (CC BY 4.0). ",
+      "Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, USGS."
+    ],
+    "standing": "An independent open-data experiment. Not affiliated with or endorsed by the TTC, the City of Toronto, Environment and Climate Change Canada, or any data provider. Not for navigation, safety or travel decisions. No accounts, no tracking."
+  },
+  "repo": "https://github.com/KVishal1012/living-toronto",
+  "by": { "name": "KVishal1012", "url": "https://github.com/KVishal1012/living-toronto" }
+}
