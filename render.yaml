@@ -5,7 +5,7 @@ services:
     plan: free
     region: ohio
     repo: https://github.com/KVishal1012/living-toronto
-    branch: codex/toronto-live-explorer
+    branch: main
     autoDeployTrigger: "off"
     buildCommand: npm ci --include=dev && npm run build && sh tools/get-city.sh && npm prune --omit=dev
     startCommand: mkdir -p data && node --import tsx server/src/main.ts
@@ -21,6 +21,8 @@ services:
         value: "1"
       - key: TRUST_PROXY
         value: proxy
+      - key: PUBLIC_URL
+        value: https://living-toronto.onrender.com
       - key: AIRCRAFT_PROVIDER
         value: adsb.lol
       - key: TILE_CACHE_MB
