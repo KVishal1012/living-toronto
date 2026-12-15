@@ -173,6 +173,12 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       const r = p && runners.find((x) => x.adapter.id === p.adapter); if (!p || !r) return send(req, res, []);
       return send(req, res, await cached('p:' + id, 25000, () => { predictBudget--; return p.run(r.ctx, id); }));
     }
+    case '/regional-rail.png': {
+      const draw = await cityHelper<(route: string) => Buffer | undefined>('adapters/transit/_rail-image.ts','railImage');
+      const png = draw?.(q.get('route') ?? '');
+      res.writeHead(png ? 200 : 404, {'content-type':'image/png','cache-control':'no-store'});
+      return res.end(png);
+    }
     case '/api/img': return image(req, res, q);
   }
   send(req, res, { error: 'not found' }, 404);
@@ -284,7 +290,7 @@ const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, re
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
-  if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
+  if (u.pathname.startsWith('/api/') || u.pathname === '/regional-rail.png') api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });
 server.maxConnections = +(process.env.MAX_CONNECTIONS ?? 2000); server.on('clientError', (_e, sock) => { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nconnection: close\r\n\r\n'); });
 // own the port before polling: a second copy must never query every source twice

@@ -42,6 +42,11 @@ export class Runner {
       log: (m) => console.log(`[${id}] ${m}`),
       signal: this.abort.signal,
     };
+    const min = a.minPollMs?.(this.ctx);
+    if (min && min > a.intervalMs) {
+      this.adapter = { ...a, intervalMs:min, staleAfterMs:Math.max(a.staleAfterMs ?? 0,min+30000) };
+      this.health.intervalMs = min;
+    }
   }
 
   start(delay = 0) {
@@ -69,6 +74,7 @@ export class Runner {
     if (this.abort.signal.aborted) return;
     h.lastAttempt = Date.now();
     let wait = a.intervalMs * (0.95 + Math.random() * 0.1), good = true;
+    if (a.minPollMs) wait = Math.max(wait,a.minPollMs(this.ctx));
     try {
       if (a.poll) await a.poll(this.ctx); else if (a.stream) { await a.stream(this.ctx); wait = 1000; }
       this.ok(); if (this.slow) { this.keep.at = Date.now(); this.keep.newest = h.newestObservation; try { this.db?.kvSet('state:' + a.id, this.keep, Math.max(3 * a.intervalMs, 864e5)); } catch { /* optional */ } }

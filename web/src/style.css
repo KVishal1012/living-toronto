@@ -61,3 +61,4 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
   body:has(.drawer:not([hidden])) .status { visibility:hidden }
   .ttc-routes select { font-size:16px }
 }
+.regional-map { display:block; width:100%; aspect-ratio:5/3; border-radius:8px; margin:8px 0 }

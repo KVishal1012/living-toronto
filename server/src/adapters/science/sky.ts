@@ -2,7 +2,8 @@ import { defineAdapter, ts, localDate, localOffsetMs } from '../../core/adapter.
 import { CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
 import { HM, LOCALE } from '../../../../shared/units.ts';
-import { fromOmm, look, sgp4, subpoint, sunlit, sunVec, type Elements, type Vec } from './_orbit.ts';
+import { catalog } from './_catalog.ts';
+import { look, sgp4, subpoint, sunlit, sunVec, type Elements, type Vec } from './_orbit.ts';
 import { altaz, crossing, elongation, moon, moonEcl, planet, PLANETS, separation, sun, sunEcl, topo, T } from './_astro.ts';
 
 export const { lat: LAT, lon: LON } = CENTER, SKY = `${CITY.name} sky`;
@@ -17,6 +18,7 @@ const FAMOUS: Record<number, string> = { 25544: 'International Space Station', 4
 /** CelesTrak: fetched at most every 6 h (their limit is one download per 2 h per group); positions are propagated locally. */
 let sats: { el: Elements; at: (t: number) => Vec }[] = [], satsAt = 0, passes: CityEvent[] = [], passesAt = 0;
 
+let coverage: string[] = [];
 const celestrak = defineAdapter({
   id: 'celestrak',
   intervalMs: 30e3,
@@ -24,20 +26,16 @@ const celestrak = defineAdapter({
   async poll(ctx) {
     const now = Date.now();
     if (!sats.length || now - satsAt > 6 * 3600e3) {
-      let raw = ctx.cacheGet<any[]>('gp');
-      if (!raw) {
-        raw = [];
-        for (const g of ['stations', 'visual']) raw.push(...await ctx.json(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=json`, { timeoutMs: 40000 }));
-        ctx.cacheSet('gp', raw, 6 * 3600e3);
-      }
+      const groups = await catalog(ctx, now);
       const seen = new Set<number>(), list: typeof sats = [];
-      for (const o of raw) {
-        const el = fromOmm(o); if (seen.has(el.id) || now - el.epoch > 5 * 864e5 || 2 * Math.PI / el.n >= 225) continue; // stale elements are not worth drawing
+      for (const el of groups.flatMap(g=>g.elements)) {
+        if (seen.has(el.id)) continue;
         // of the station complex keep one object each, not every docked module
         if (/POISK|NAUKA|WENTIAN|MENGTIAN|PROGRESS|SOYUZ-MS|DRAGON|SHENZHOU|TIANZHOU|CYGNUS|HTV/.test(el.name)) continue;
         seen.add(el.id); list.push({ el, at: sgp4(el) });
       }
       if (!list.length) throw new Error('no fresh orbital elements');
+      coverage = groups.map(g=>g.via + ' / ' + g.group);
       sats = list; satsAt = now; passesAt = 0;
     }
     const dark = sunEl(now) < -6, out: Entity[] = []; let litUp = 0;
@@ -50,7 +48,7 @@ const celestrak = defineAdapter({
       });
     }
     ctx.setEntities(out);
-    ctx.env('satellites', { aboveHorizon: out.length, sunlit: litUp, visibleNow: dark ? litUp : 0, tracked: sats.length }, now, 'estimated');
+    ctx.env('satellites', { aboveHorizon: out.length, sunlit: litUp, visibleNow: dark ? litUp : 0, tracked: sats.length, coverage }, now, 'estimated');
     if (now - passesAt > 30 * 60e3) { passes = findPasses(now); passesAt = now; }
     ctx.setEvents(passes.filter((e) => e.end! > now - 60e3));
   },

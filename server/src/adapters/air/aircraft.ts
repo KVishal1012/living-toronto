@@ -8,8 +8,10 @@ import { CITY } from '../../../../shared/city.ts';
 /** Where to ask around: the city's own choice, or 40 nautical miles about its centre. */
 const AT = CITY.air ?? { lat: +CITY.center.lat.toFixed(2), lon: +CITY.center.lon.toFixed(2), nm: 40 }, HUB = AIRPORT ?? CITY.center;
 const FI = `https://opendata.adsb.fi/api/v3/lat/${AT.lat}/lon/${AT.lon}/dist/${AT.nm}`, LOL = `https://api.adsb.lol/v2/point/${AT.lat}/${AT.lon}/${AT.nm}`;
-/** adsb.lol allows 500 requests a day without a key (1,000 with a free one). */
-const LOL_EVERY = { keyless: 175e3, keyed: 90e3 };
+// Anonymous keys and unauthenticated IPs both allow 500 requests per UTC day.
+export function aircraftInterval(key: string | undefined, tier: string | undefined) {
+  return key && tier === 'adhoc' ? 90000 : 180000;
+}
 /** GPS height minus sea-level height here (geoid undulation, metres). Left out of city.json, heights can be a few tens of metres off. */
 const GEOID = AIRPORT?.geoidM ?? 0;
 
@@ -34,19 +36,27 @@ async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number;
   }
   if (t >= st.lolAfter) {
     const key = ctx.secret('ADSB_LOL_API_KEY');
-    st.lolAfter = t + (key ? LOL_EVERY.keyed : LOL_EVERY.keyless);
+    st.lolAfter = t + aircraftInterval(key, ctx.secret('ADSB_LOL_TIER'));
     try {
       const d = await ctx.json<any>(LOL, { timeoutMs: 25e3, headers: key ? { 'x-api-key': key } : {} });
+      const now = ts(d.now), list = d.ac ?? d.aircraft;
+      if (!Array.isArray(list) || !now || Math.abs(Date.now() - now) > 60000) throw new Error('Invalid or stale adsb.lol snapshot');
       st.lolAt = Date.now();
       st.lolError = undefined;
-      return { list: d.ac ?? d.aircraft ?? [], now: ts(d.now) ?? t, via: 'adsb.lol' };
+      return { list, now, via: 'adsb.lol' };
     } catch (error) {
       st.lolError = error;
-      if (error instanceof HttpError) st.lolAfter = Math.max(st.lolAfter, Date.now() + (error.retryAfterMs ?? 0));
+      if (error instanceof HttpError) {
+        st.lolAfter = Math.max(st.lolAfter, Date.now() + (error.retryAfterMs ?? 0));
+        // Schedule one actual retry. Never repeat a full Retry-After window on each idle tick.
+        if (prefer === 'adsb.lol') throw new HttpError(error.status, LOL, st.lolAfter - Date.now());
+      }
       throw error;
     }
   }
   // Between budgeted fallback polls there is nothing new to say; past that, admit the outage.
+  if (prefer === 'adsb.lol' && st.lolError instanceof HttpError)
+    throw new HttpError(st.lolError.status, LOL, st.lolAfter - t);
   if (t - st.lolAt < 200e3) return undefined;
   throw st.lolError ?? st.fiError ?? new Error('no aircraft provider available');
 }
@@ -55,8 +65,10 @@ async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number;
 export default defineAdapter({
   id: 'aircraft',
   intervalMs: 5000,
+  minPollMs: ctx => ctx.secret('AIRCRAFT_PROVIDER') === 'adsb.lol'
+    ? aircraftInterval(ctx.secret('ADSB_LOL_API_KEY'),ctx.secret('ADSB_LOL_TIER')) : 0,
   staleAfterMs: 60e3,
-  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY'],
+  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY', 'ADSB_LOL_TIER'],
   async poll(ctx) {
     const snap = await snapshot(ctx); if (!snap) return;
     const { list, now, via } = snap, t0 = Date.now();
@@ -91,7 +103,7 @@ export default defineAdapter({
         // a registration used as a callsign identifies its owner, so private aircraft are described by type only
         label: airline ? (name ? `${name} ${AIRLINE.exec(airline)![2]}` : airline) : typeName ?? a.t ?? (heli ? 'Helicopter' : 'Private aircraft'),
         lat: a.lat, lon: a.lon, alt: alt == null ? undefined : Math.round(alt), heading: heading ?? undefined, speed: gs == null ? undefined : +gs.toFixed(1), t,
-        expires: t0 + (via === 'adsb.fi' ? 60e3 : 200e3),
+        expires: via === 'adsb.fi' ? t0 + 60e3 : Math.min(t + 240e3, st.lolAfter + 20e3),
         props: {
           callsign: airline, type: a.t, typeName, category: a.category, onGround: ground || undefined, vr: vr == null ? undefined : +vr.toFixed(1),
           squawk: a.squawk, airline: name, from: leg?.from, to: leg?.to, routeBasis: leg ? 'scheduled' : undefined,

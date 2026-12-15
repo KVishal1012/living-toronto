@@ -204,7 +204,13 @@ export class App {
     const { stations, station, ready, alerts } = this.transitState();
     const locate = (x: number,z: number) => this.en.rig.flyTo({ x,z,dist: 620,tilt: 68 });
     const tracks = [...fleet.tracks.values()].map(t => t.e);
-    const vehicles = tracks.filter(e => e.source === 'transit-ttc' && String(e.props.route) === selected);
+    const source = regional ? (selected.startsWith('UP-') ? 'metrolinx-up' : 'metrolinx-go') : 'transit-ttc';
+    const vehicles = tracks.filter(e => e.source === source && String(e.props.route) === selected);
+    const state = this.live.health.get(source)?.state;
+    const trainStatus = !this.clock.isLive ? 'Train positions hidden during replay' :
+      state === 'dormant' ? 'Schedule only · live access pending' :
+      !this.live.connected || state !== 'ok' ? 'Live positions unavailable' :
+      'North up · white stations · amber reported trains';
     const ferries = tracks.filter(e => e.kind === 'vessel' && islandFerry(e.label));
     const follow = (id: string) => { this.close(); this.select({ t: 'entity', id }, true); this.follow(); };
     const src = data?.sources[regional ? selected.split('-')[0] : 'TTC'];
@@ -213,9 +219,13 @@ export class App {
       h('div', { class: 'chips' }, ...['1','2','4','5','6'].filter(id => fleet.rail[id]).map(id =>
         h('button', { 'aria-pressed': String(selected === id), onclick: () => choose(id === selected ? '' : id) }, 'Line ' + id))),
       menu('Transit route','All routes · TTC, GO and UP',routes,selected,choose),
-      selected ? h('p', { class: 'quiet' }, 'Scheduled path', end ? ' · feed ends ' + end : '', regional ? ' · regional trains are schedule only.' :
+      selected ? h('p', { class: 'quiet' }, 'Scheduled path', end ? ' · feed ends ' + end : '', regional ? ' · ' + trainStatus :
         !this.clock.isLive ? ' · live alerts hidden during playback.' : !ready ? ' · alerts unavailable.' :
         alerts.length ? ' · orange marks located alerts.' : ' · no matching alerts.') : null,
+      regional && this.clock.isLive && this.live.connected && state === 'ok' ?
+        h('img', { class:'regional-map', alt:'Current regional rail reports along the selected route',
+          src:'/regional-rail.png?route='+encodeURIComponent(selected)+'&t='+Math.floor(Date.now()/60000),
+          onerror:(e: Event)=>{ (e.target as HTMLImageElement).replaceWith(h('p',{},'Route image unavailable')); } }) : null,
       alerts.length ? h('details', {}, h('summary', {}, 'Service alerts · ' + alerts.length),
         ...alerts.map(e => h('button', { class: 'ttc-notice', onclick: () => { this.close(); this.select({ t: 'event', id: e.id }, true); } }, e.title))) : null,
       stations.length ? menu('Station','Stations in white (' + stations.length + ')',stations.map(([id,s]) => [id,s.name]),this.station,id => {
@@ -257,6 +267,16 @@ export class App {
   routesReady() {
     if (CITY.id !== 'toronto') return;
     if (this.fleet.highlighted) this.transitState();
+    const map = this.drawer.querySelector<HTMLImageElement>('.regional-map');
+    if (map) {
+      const id = this.fleet.highlighted.startsWith('UP-') ? 'metrolinx-up' : 'metrolinx-go';
+      if (!this.clock.isLive || !this.live.connected || this.live.health.get(id)?.state !== 'ok') {
+        map.remove();
+        return;
+      }
+      const minute = Math.floor(Date.now()/60000);
+      if (!map.src.endsWith('&t='+minute)) map.src = map.src.split('&t=')[0] + '&t=' + minute;
+    }
     if (this.open === 'layers' && !this.drawer.contains(document.activeElement) && !this.drawer.querySelector('details[open]'))
       this.drawer.querySelector('.ttc-routes')?.replaceWith(this.ttcLines());
   }

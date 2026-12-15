@@ -91,7 +91,7 @@
       "Weather & water: ", ["Environment and Climate Change Canada", "https://api.weather.gc.ca/"],
       ", ", ["Fisheries and Oceans Canada (CHS IWLS)", "https://api-iwls.dfo-mpo.gc.ca/"],
       " and ", ["Open-Meteo", "https://open-meteo.com/"], " (CC BY 4.0). ",
-      "Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, USGS."
+      "Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, ", ["Satvisor orbital mirror", "https://github.com/satvisorcom/satvisor-data"], ", USGS."
     ],
     "standing": "An independent open-data experiment. Not affiliated with or endorsed by the TTC, the City of Toronto, Environment and Climate Change Canada, or any data provider. Not for navigation, safety or travel decisions. No accounts, no tracking."
   },

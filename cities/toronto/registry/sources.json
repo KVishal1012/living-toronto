@@ -214,5 +214,55 @@
     },
     "limitations": "Static directory.",
     "adapter": "cities/toronto/adapters/culture/venues.ts"
+  },
+  {
+    "id": "metrolinx-go",
+    "name": "GO Transit train locations",
+    "provider": "Metrolinx",
+    "category": "transit",
+    "docs": "https://api.openmetrolinx.com/OpenDataAPI/Help/Api/en/GET-api-V1-Gtfs-Feed-VehiclePosition",
+    "endpoint": "https://api.openmetrolinx.com/OpenDataAPI/api/V1/Gtfs/Feed/VehiclePosition",
+    "dataType": "GTFS-realtime VehiclePositions",
+    "coverage": "Toronto map area, rail only",
+    "auth": "METROLINX_API_KEY",
+    "pricing": "Free registration",
+    "rateLimit": "One shared poll per minute",
+    "updateFrequency": "60 seconds",
+    "observedLatency": null,
+    "license": "Metrolinx Access and Use Agreement",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 401 without a key. Authenticated coverage unverified."
+    },
+    "limitations": "Only fresh reported train positions. Route geometry comes from static schedules.",
+    "adapter": "cities/toronto/adapters/transit/metrolinx.ts",
+    "activation": "Register for GO API access, then configure METROLINX_API_KEY on the server.",
+    "class": "live"
+  },
+  {
+    "id": "metrolinx-up",
+    "name": "UP Express train locations",
+    "provider": "Metrolinx",
+    "category": "transit",
+    "docs": "https://api.openmetrolinx.com/OpenDataAPI/Help/Api/en/GET-api-V1-UP-Gtfs-Feed-VehiclePosition",
+    "endpoint": "https://api.openmetrolinx.com/OpenDataAPI/api/V1/UP/Gtfs/Feed/VehiclePosition",
+    "dataType": "GTFS-realtime VehiclePositions",
+    "coverage": "Toronto map area, rail only",
+    "auth": "METROLINX_API_KEY",
+    "pricing": "Free registration",
+    "rateLimit": "One shared poll per minute",
+    "updateFrequency": "60 seconds",
+    "observedLatency": null,
+    "license": "Metrolinx Access and Use Agreement",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 401 without a key. Authenticated coverage unverified."
+    },
+    "limitations": "Only fresh reported train positions. Route geometry comes from static schedules.",
+    "adapter": "cities/toronto/adapters/transit/metrolinx.ts",
+    "activation": "Register for GO API access, then configure METROLINX_API_KEY on the server.",
+    "class": "live"
   }
 ]

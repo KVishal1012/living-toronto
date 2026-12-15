@@ -47,6 +47,8 @@ export interface Adapter {
   id: string;
   /** poll period; streams use it as the staleness yardstick */
   intervalMs: number;
+  /** Optional minimum between real polls for providers with credential-specific quotas. */
+  minPollMs?(ctx: AdapterContext): number;
   /** env vars without which the adapter stays dormant */
   requires?: string[];
   optional?: string[];

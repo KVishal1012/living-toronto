@@ -10,7 +10,7 @@
   "coverage": "A radius around the city, set in city.json",
   "auth": "none",
   "pricing": "free",
-  "rateLimit": "adsb.fi 1 request/s (4xx responses count); adsb.lol 500/day keyless",
+  "rateLimit": "adsb.fi 1 request/s (4xx responses count); adsb.lol 500/day keyless or anonymous, 1000/day with an approved ad hoc key",
   "updateFrequency": "continuous",
   "observedLatency": "~0.2 s HTTP, position age 0-2 s",
   "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi. adsb.lol: ODbL 1.0",
@@ -26,7 +26,7 @@
  {
   "id": "celestrak",
   "name": "Satellites overhead and ISS/Tiangong/Hubble passes",
-  "provider": "CelesTrak + local SGP4",
+  "provider": "CelesTrak, Satvisor mirror + local SGP4",
   "category": "sky",
   "docs": "https://celestrak.org/NORAD/documentation/gp-data-formats.php",
   "endpoint": "https://celestrak.org/NORAD/elements/gp.php",
