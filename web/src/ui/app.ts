@@ -238,7 +238,7 @@ export class App {
           await this.clock.refreshRange();
           const {from,to} = this.clock.range;
           if (to - from < 30000) return this.say('Waiting for recorded frames');
-          await this.clock.seek(Math.max(from,to-300000));
+          await this.clock.seek(Math.max(from,to-300000), false);
         }
         if (this.open === 'layers') this.renderLayers();
       } }, this.clock.isLive ? 'Replay recent vehicles · up to 5 min' : 'Return to live'));

@@ -57,3 +57,7 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 .ttc-routes select { font: inherit; width: 100%; display: block; background: #242730; color: #fff; padding: 9px 6px; border: 1px solid #85868b; border-radius: 7px; margin: 7px 0 }
 .ttc-routes summary { padding: 10px 0; cursor: pointer }
 .ttc-routes :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px }
+@media (max-width:760px) {
+  body:has(.drawer:not([hidden])) .status { visibility:hidden }
+  .ttc-routes select { font-size:16px }
+}
