@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AdapterContext } from '../../../server/src/core/adapter.ts';
+import { Intelligence } from '../../../server/src/intel/engine.ts';
+import { Store } from '../../../server/src/core/store.ts';
+import type { Entity } from '../../../shared/model.ts';
+import { RULES } from '../rules.ts';
 import network from '../static/transport.json';
 import { parseNtasResponse, stopPredictions } from '../adapters/transit/_predictions.ts';
 import { activeCnTowerLighting, parseCnTowerSchedule } from '../adapters/culture/cn-tower-lights.ts';
@@ -149,5 +153,135 @@ describe('CN Tower lighting schedule and shader palette', () => {
     const three = cnTowerPalette({ date: '2026-12-26', title: 'Kwanzaa', colorText: 'Red, Black and Green', colors: ['#cc0000', '#000000', '#70ad47'], standard: false });
     expect(three.mode).toBe(1);
     expect(three.c1).toEqual([0.06, 0.06, 0.08]);
+  });
+});
+
+describe('enriched Toronto City Activity rules', () => {
+  const now = Date.parse('2026-12-15T20:00:00-05:00');
+  const run = (f: (s: Store) => void) => {
+    const s = new Store();
+    f(s);
+    new Intelligence(s, null, RULES).tick(now);
+    return [...s.observations.values()];
+  };
+
+  it('emits special and standard CN Tower lighting observations', () => {
+    const special = run((s) => {
+      s.setEnv({
+        key: 'cnTowerLights',
+        value: { date: '2026-12-25', title: 'Christmas Day', colorText: 'Red, White and Green', colors: ['#cc0000', '#ffffff', '#70ad47'], standard: false },
+        t: now,
+        source: 'cn-tower-lights',
+        basis: 'scheduled',
+      });
+    });
+    expect(special.find((o) => o.id === 'cn-tower:2026-12-25')?.text).toBe(
+      'CN Tower is scheduled in Red, White and Green tonight for Christmas Day.',
+    );
+
+    const standard = run((s) => {
+      s.setEnv({
+        key: 'cnTowerLights',
+        value: {
+          date: '2026-12-15',
+          title: 'Standard nightly lighting',
+          colorText: 'Red and White (standard)',
+          colors: ['#d7172f', '#ffffff'],
+          standard: true,
+          next: { date: '2026-12-21', title: 'First Day of Winter', colorText: 'Blue and White', colors: ['#0000ff', '#ffffff'] },
+        },
+        t: now,
+        source: 'cn-tower-lights',
+        basis: 'scheduled',
+      });
+    });
+    expect(standard.find((o) => o.id === 'cn-tower:2026-12-15')?.text).toBe(
+      'CN Tower is in standard Red and White lighting tonight; next special lighting: First Day of Winter (2026-12-21).',
+    );
+  });
+
+  it('surfaces TTC fleet pulse, harbour vessels, dry road closures, bikeshare pulse, air summary, and calm lake reading', () => {
+    const obs = run((s) => {
+      for (let i = 0; i < 60; i++) {
+        const e: Entity = {
+          id: `transit-ttc:${i}`,
+          kind: i < 10 ? 'lightrail' : 'bus',
+          source: 'transit-ttc',
+          label: `${i}`,
+          lat: 43.65,
+          lon: -79.38,
+          t: now - 30e3,
+          basis: 'observed',
+          props: { occupancy: i < 2 ? 'standing room only' : 'many seats available' },
+        };
+        s.putEntity(e);
+      }
+
+      for (let i = 0; i < 3; i++) {
+        s.putEntity({
+          id: `openwaters:v${i}`,
+          kind: 'vessel',
+          source: 'openwaters',
+          label: i === 0 ? 'Sam McBride' : `Boat ${i}`,
+          lat: 43.635,
+          lon: -79.38,
+          speed: i < 2 ? 4 : 0,
+          t: now,
+          basis: 'observed',
+          props: {},
+        });
+      }
+
+      for (let i = 0; i < 105; i++) {
+        s.putEntity({
+          id: `bikeshare-toronto:${i}`,
+          kind: 'bikeshare',
+          source: 'bikeshare-toronto',
+          label: `Dock ${i}`,
+          lat: 43.65,
+          lon: -79.38,
+          t: now,
+          basis: 'observed',
+          props: { bikes: 5, ebikes: 1, capacity: 15 },
+        });
+      }
+
+      for (let i = 0; i < 6; i++) {
+        s.putEntity({
+          id: `aircraft:${i}`,
+          kind: 'aircraft',
+          source: 'aircraft',
+          label: `ACA${i}`,
+          lat: i < 2 ? 43.63 : 43.68,
+          lon: i < 2 ? -79.4 : -79.63,
+          alt: 500,
+          t: now,
+          basis: 'observed',
+          props: { vr: i === 0 ? -3 : 0, type: 'A320' },
+        });
+      }
+
+      s.setEnv({ key: 'tide', value: { levelM: 0.51, rateMPerH: 0.01, trend: 'steady' }, t: now, source: 'water-toronto', basis: 'observed' });
+      s.putEvent({
+        id: 'toronto-roads:1',
+        kind: 'road-closure',
+        source: 'toronto-roads',
+        title: 'Queen St W construction closure',
+        lat: 43.65,
+        lon: -79.38,
+        t: now,
+        severity: 2,
+        basis: 'observed',
+        props: {},
+      });
+    });
+
+    expect(obs.find((o) => o.id.startsWith('ttc-fleet:'))?.text).toContain('60 TTC vehicles live: 10 streetcars and 50 buses, 2 crowded.');
+    expect(obs.find((o) => o.id === 'ferry:openwaters:v0')?.text).toBe('Toronto Island ferry Sam McBride is crossing Toronto Harbour.');
+    expect(obs.find((o) => o.id === 'harbour-activity')?.text).toBe('3 vessels reporting on Toronto Harbour and Lake Ontario, 2 underway.');
+    expect(obs.find((o) => o.id === 'major-closures')?.text).toBe('1 major road closure active, including Queen St W construction closure.');
+    expect(obs.find((o) => o.id === 'bikeshare-pulse')?.text).toBe('Bike Share Toronto: 525 bikes available (105 e-bikes) across 105 stations.');
+    expect(obs.find((o) => o.id === 'toronto-air')?.text).toBe('6 aircraft tracked around Toronto (2 near Billy Bishop), 1 descending.');
+    expect(obs.find((o) => o.id === 'lake-now')?.text).toBe('Lake Ontario is 0.51 m above Chart Datum at Toronto Harbour (steady).');
   });
 });

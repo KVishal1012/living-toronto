@@ -3,8 +3,13 @@ import { distM, localDate } from '../../server/src/core/adapter.ts';
 import type { Ctx, Rule } from '../../server/src/intel/engine.ts';
 
 const YYZ = { lat: 43.6759, lon: -79.6294 };
+const YTZ = { lat: 43.6275, lon: -79.3962 };
+const CN_TOWER = { lat: 43.6426, lon: -79.3871 };
 const HARBOUR = { lat: 43.6398, lon: -79.3803 };
 const DOWNTOWN = { lat: 43.6532, lon: -79.3832 };
+const FERRY_RE = /^(?:(?:mv|ms|ferry) )?(?:ongiara|sam mcbride|william inglis|thomas rennie)$/i;
+const formatTorontoTime = (t: number) =>
+  new Date(t).toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' });
 
 const mid = (l: { lat?: number; lon?: number }[]) => ({
   lat: l.reduce((s, e) => s + e.lat!, 0) / l.length,
@@ -81,6 +86,16 @@ export const RULES: Rule[] = [
           evidence: g ? [g] : [],
           sources: onshore ? ['weather-now'] : [],
         });
+      } else {
+        c.emit({
+          id: 'lake-now',
+          kind: 'harbor',
+          text: `Lake Ontario is ${t.levelM.toFixed(2)} m above Chart Datum at Toronto Harbour (${t.trend}).`,
+          certainty: 'observed',
+          ...HARBOUR,
+          weight: 0.4,
+          evidence: g ? [g] : [],
+        });
       }
     },
   },
@@ -100,7 +115,32 @@ export const RULES: Rule[] = [
             weight: 0.5,
             evidence: tr.slice(0, 3),
           });
+        } else {
+          const streetcars = tr.filter((e) => e.kind === 'lightrail').length;
+          const buses = tr.filter((e) => e.kind === 'bus').length;
+          c.emit({
+            id: 'ttc-fleet:' + localDate(c.now),
+            kind: 'transit',
+            text: `${tr.length.toLocaleString()} TTC vehicles live: ${streetcars} streetcars and ${buses} buses${full ? `, ${full} crowded` : ''}.`,
+            certainty: 'observed',
+            ...DOWNTOWN,
+            weight: 0.56,
+            evidence: tr.slice(0, 3),
+          });
         }
+      } else if (tr.length >= 50) {
+        const full = tr.filter((e) => /standing room|full|crushed/i.test(String(e.props.occupancy ?? ''))).length;
+        const streetcars = tr.filter((e) => e.kind === 'lightrail').length;
+        const buses = tr.filter((e) => e.kind === 'bus').length;
+        c.emit({
+          id: 'ttc-fleet:' + localDate(c.now),
+          kind: 'transit',
+          text: `${tr.length.toLocaleString()} TTC vehicles live: ${streetcars} streetcars and ${buses} buses${full ? `, ${full} crowded` : ''}.`,
+          certainty: 'observed',
+          ...DOWNTOWN,
+          weight: 0.56,
+          evidence: tr.slice(0, 3),
+        });
       }
       const subAlerts = c.events('transit-alert').filter((e) => e.source === 'ttc-alerts' && e.severity >= 2);
       if (subAlerts.length) {
@@ -115,6 +155,21 @@ export const RULES: Rule[] = [
           weight: 0.85,
           evidence: [top],
         });
+      } else {
+        const alerts = c.events('transit-alert').filter((e) => e.source === 'ttc-alerts' && e.severity >= 1);
+        if (alerts.length) {
+          const top = alerts[0];
+          c.emit({
+            id: 'ttc-alert:' + top.id,
+            kind: 'transit',
+            text: top.title,
+            certainty: 'observed',
+            lat: top.lat ?? DOWNTOWN.lat,
+            lon: top.lon ?? DOWNTOWN.lon,
+            weight: 0.62,
+            evidence: [top],
+          });
+        }
       }
       const lifts = c.events('elevator-outage').filter((e) => e.source === 'ttc-alerts' && e.lat != null);
       const liftKnot = knot(lifts, 300);
@@ -127,6 +182,17 @@ export const RULES: Rule[] = [
           ...mid(liftKnot),
           weight: 0.55,
           evidence: liftKnot.slice(0, 4),
+        });
+      } else if (lifts.length >= 3) {
+        c.emit({
+          id: 'ttc-lifts-city',
+          kind: 'transit',
+          text: `${lifts.length} TTC station elevators or escalators currently out of service.`,
+          certainty: 'observed',
+          lat: lifts[0].lat,
+          lon: lifts[0].lon,
+          weight: 0.45,
+          evidence: lifts.slice(0, 4),
         });
       }
     },
@@ -149,6 +215,17 @@ export const RULES: Rule[] = [
           evidence: major.slice(0, 4),
           sources: ['weather-now'],
         });
+      } else if (major.length >= 1) {
+        c.emit({
+          id: 'major-closures',
+          kind: 'traffic',
+          text: `${major.length} major road closure${major.length === 1 ? '' : 's'} active, including ${major[0].title.replace(/\.$/, '')}.`,
+          certainty: 'observed',
+          lat: major[0].lat ?? DOWNTOWN.lat,
+          lon: major[0].lon ?? DOWNTOWN.lon,
+          weight: 0.54,
+          evidence: major.slice(0, 4),
+        });
       }
     },
   },
@@ -157,6 +234,17 @@ export const RULES: Rule[] = [
     run(c: Ctx) {
       const b = c.entities('bikeshare').filter((e) => e.source === 'bikeshare-toronto');
       if (b.length < 100) return;
+      const totalBikes = b.reduce((s, e) => s + (Number(e.props.bikes) || 0), 0);
+      const totalEbikes = b.reduce((s, e) => s + (Number(e.props.ebikes) || 0), 0);
+      c.emit({
+        id: 'bikeshare-pulse',
+        kind: 'streets',
+        text: `Bike Share Toronto: ${totalBikes.toLocaleString()} bikes available (${totalEbikes.toLocaleString()} e-bikes) across ${b.length.toLocaleString()} stations.`,
+        certainty: 'observed',
+        ...DOWNTOWN,
+        weight: 0.44,
+        evidence: b.slice(0, 3),
+      });
       const empty = b.filter((e) => !(Number(e.props.bikes) > 0) && Number(e.props.capacity) > 6);
       const zone = knot(empty, 700) as Entity[];
       if (zone.length >= 6) {
@@ -168,6 +256,73 @@ export const RULES: Rule[] = [
           ...mid(zone),
           weight: 0.42,
           evidence: zone.slice(0, 4),
+        });
+      }
+    },
+  },
+  {
+    id: 'cn-tower-lights',
+    run(c: Ctx) {
+      const l = c.env('cnTowerLights');
+      if (!l || !l.date) return;
+      const venue = c.store.entities.get('venues:cn-tower');
+      c.emit({
+        id: 'cn-tower:' + l.date,
+        kind: 'culture',
+        text: l.standard
+          ? `CN Tower is in standard Red and White lighting tonight${l.next ? `; next special lighting: ${l.next.title} (${l.next.date})` : ''}.`
+          : `CN Tower is scheduled in ${l.colorText} tonight for ${l.title}.`,
+        certainty: 'observed',
+        ...CN_TOWER,
+        weight: l.standard ? 0.48 : 0.66,
+        evidence: venue ? [venue] : [],
+        sources: ['cn-tower-lights'],
+      });
+    },
+  },
+  {
+    id: 'harbour-vessels',
+    run(c: Ctx) {
+      const vessels = c.entities('vessel');
+      for (const v of vessels) {
+        const norm = v.label.replace(/[.\/]/g, '').trim().replace(/\s+/g, ' ');
+        if (FERRY_RE.test(norm) && (v.speed ?? 0) > 0.5) {
+          c.emit({
+            id: 'ferry:' + v.id,
+            kind: 'harbor',
+            text: `Toronto Island ferry ${v.label} is crossing Toronto Harbour.`,
+            certainty: 'observed',
+            lat: v.lat,
+            lon: v.lon,
+            weight: 0.62,
+            evidence: [v],
+          });
+          continue;
+        }
+        const len = Number(v.props.length ?? 0);
+        if (len >= 60 && (v.speed ?? 0) > 0.5) {
+          c.emit({
+            id: 'ship:' + v.id,
+            kind: 'harbor',
+            text: `${v.label} (${Math.round(len)} m) is moving on Lake Ontario.`,
+            certainty: 'observed',
+            lat: v.lat,
+            lon: v.lon,
+            weight: 0.6,
+            evidence: [v],
+          });
+        }
+      }
+      if (vessels.length >= 3) {
+        const underway = vessels.filter((v) => (v.speed ?? 0) > 0.5).length;
+        c.emit({
+          id: 'harbour-activity',
+          kind: 'harbor',
+          text: `${vessels.length} vessels reporting on Toronto Harbour and Lake Ontario${underway ? `, ${underway} underway` : ''}.`,
+          certainty: 'observed',
+          ...HARBOUR,
+          weight: 0.46,
+          evidence: vessels.slice(0, 4),
         });
       }
     },
@@ -205,6 +360,40 @@ export const RULES: Rule[] = [
           ...YYZ,
           weight: 0.44,
           evidence: air.slice(0, 3),
+        });
+      }
+      if (air.length >= 5) {
+        const ytz = air.filter((a) => distM(a.lat, a.lon, YTZ.lat, YTZ.lon) < 12000).length;
+        const descending = air.filter((a) => Number(a.props.vr ?? 0) < -1.5 && a.props.onGround !== true).length;
+        c.emit({
+          id: 'toronto-air',
+          kind: 'air',
+          text: `${air.length} aircraft tracked around Toronto${ytz ? ` (${ytz} near Billy Bishop)` : ''}${descending ? `, ${descending} descending` : ''}.`,
+          certainty: 'observed',
+          ...YYZ,
+          weight: 0.48,
+          evidence: air.slice(0, 4),
+        });
+      }
+    },
+  },
+  {
+    id: 'sky-events',
+    run(c: Ctx) {
+      const w = c.env('weather');
+      for (const e of c.events('satellite-pass')) {
+        if (!e.start || e.start - c.now >= 60 * 60e3 || (e.end ?? e.start) <= c.now) continue;
+        if (!/ISS|space station/i.test(e.title) || /unseen|not visible|daylight/i.test(e.title)) continue;
+        const clear = (w?.cloud ?? 1) < 0.5;
+        c.emit({
+          id: 'iss:' + e.id,
+          kind: 'sky',
+          text: `${e.title.replace(/\.$/, '')}${/\d:\d\d/.test(e.title) ? '' : ` at ${formatTorontoTime(e.start)}`}. ${clear ? 'The sky is clear enough to see it.' : 'Cloud may hide it.'}`,
+          certainty: 'inferred',
+          ...DOWNTOWN,
+          weight: 0.75,
+          evidence: [e],
+          sources: ['weather-now'],
         });
       }
     },
