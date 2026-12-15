@@ -1,4 +1,4 @@
-import type { CityEvent, Entity } from '../../shared/model.ts';
+import type { Entity } from '../../shared/model.ts';
 import { distM, localDate } from '../../server/src/core/adapter.ts';
 import type { Ctx, Rule } from '../../server/src/intel/engine.ts';
 
@@ -6,14 +6,13 @@ const YYZ = { lat: 43.6759, lon: -79.6294 };
 const HARBOUR = { lat: 43.6398, lon: -79.3803 };
 const DOWNTOWN = { lat: 43.6532, lon: -79.3832 };
 
-const plural = (n: number, s: string, p = s + 's') => `${n} ${n === 1 ? s : p}`;
 const mid = (l: { lat?: number; lon?: number }[]) => ({
   lat: l.reduce((s, e) => s + e.lat!, 0) / l.length,
   lon: l.reduce((s, e) => s + e.lon!, 0) / l.length,
 });
 
-function knot(list: { lat?: number; lon?: number }[], r = 700) {
-  let best: typeof list = [];
+function knot<T extends { lat?: number; lon?: number }>(list: T[], r = 700): T[] {
+  let best: T[] = [];
   for (const a of list) {
     if (a.lat == null) continue;
     const g = list.filter((b) => b.lat != null && distM(a.lat!, a.lon!, b.lat!, b.lon!) < r);
@@ -89,17 +88,66 @@ export const RULES: Rule[] = [
     id: 'ttc-service',
     run(c: Ctx) {
       const tr = c.entities('bus', 'lightrail').filter((e) => e.source === 'transit-ttc' && c.now - e.t < 4 * 60e3);
-      if (tr.length < 300) return;
-      const full = tr.filter((e) => /standing room|full|crushed/i.test(String(e.props.occupancy ?? ''))).length;
-      if (full >= 20) {
+      if (tr.length >= 300) {
+        const full = tr.filter((e) => /standing room|full|crushed/i.test(String(e.props.occupancy ?? ''))).length;
+        if (full >= 20) {
+          c.emit({
+            id: 'ttc-busy:' + localDate(c.now),
+            kind: 'transit',
+            text: `${tr.length} TTC vehicles reporting across the city; ${full} report standing room or full.`,
+            certainty: 'observed',
+            ...DOWNTOWN,
+            weight: 0.5,
+            evidence: tr.slice(0, 3),
+          });
+        }
+      }
+      const subAlerts = c.events('transit-alert').filter((e) => e.source === 'ttc-alerts' && e.severity >= 2);
+      if (subAlerts.length) {
+        const top = subAlerts[0];
         c.emit({
-          id: 'ttc-busy:' + localDate(c.now),
+          id: 'ttc-sub:' + top.id,
           kind: 'transit',
-          text: `${tr.length} TTC vehicles reporting across the city; ${full} report standing room or full.`,
+          text: top.title,
           certainty: 'observed',
-          ...DOWNTOWN,
-          weight: 0.5,
-          evidence: tr.slice(0, 3),
+          lat: top.lat ?? DOWNTOWN.lat,
+          lon: top.lon ?? DOWNTOWN.lon,
+          weight: 0.85,
+          evidence: [top],
+        });
+      }
+      const lifts = c.events('elevator-outage').filter((e) => e.source === 'ttc-alerts' && e.lat != null);
+      const liftKnot = knot(lifts, 300);
+      if (liftKnot.length >= 3) {
+        c.emit({
+          id: 'ttc-lifts',
+          kind: 'transit',
+          text: `${liftKnot.length} elevators or escalators out of service near ${liftKnot[0].place ?? 'one TTC station'}.`,
+          certainty: 'observed',
+          ...mid(liftKnot),
+          weight: 0.55,
+          evidence: liftKnot.slice(0, 4),
+        });
+      }
+    },
+  },
+  {
+    id: 'roads-weather',
+    run(c: Ctx) {
+      const major = c.events('road-closure').filter((e) => e.source === 'toronto-roads' && e.severity >= 2);
+      const w = c.env('weather');
+      const wet = w && ((w.precipMmH ?? 0) > 2 || (w.snowMmH ?? 0) > 1);
+      if (major.length && wet) {
+        c.emit({
+          id: 'major-closures-wx',
+          kind: 'traffic',
+          text: `${major.length} major arterial or expressway closures active during ${w.text ?? w.wx ?? 'wet weather'}.`,
+          certainty: 'correlation',
+          lat: major[0].lat ?? DOWNTOWN.lat,
+          lon: major[0].lon ?? DOWNTOWN.lon,
+          weight: 0.7,
+          evidence: major.slice(0, 4),
+          sources: ['weather-now'],
         });
       }
     },

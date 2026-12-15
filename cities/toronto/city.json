@@ -71,16 +71,17 @@
     "picture": "Downtown Toronto, CN Tower and Toronto Harbour as a 3D miniature",
     "searchHint": "Try “CN Tower”, “501”, “Pearson”, “Bike Share” or “Lake Ontario”.",
     "more": [
-      "Watch TTC buses and streetcars move along their routes across Toronto, or follow flights approaching Pearson and Billy Bishop.",
+      "Watch TTC buses and streetcars move along their routes across Toronto, check subway alerts, or follow flights approaching Pearson and Billy Bishop.",
       "Click a bus, streetcar, vessel or aircraft and choose Ride along to travel behind it.",
-      "Check the Toronto Harbour water level gauge and active Environment and Climate Change Canada weather alerts."
+      "Open traffic cameras, active road closures, Bike Share docks, Environment Canada weather stations and the Toronto Harbour water gauge."
     ],
-    "buildingCore": "Footprint & height: OpenStreetMap and Overture Maps",
-    "buildingRest": "Footprint & height: OpenStreetMap and Overture Maps",
-    "form": "City form is from OpenStreetMap, Overture Maps and open elevation data; colors, windows and trees are stylized.",
+    "buildingCore": "Form: City of Toronto 2026 3D Massing, OpenStreetMap 3D parts and Overture Maps",
+    "buildingRest": "Footprint & height: City of Toronto 3D Massing, OpenStreetMap and Overture Maps",
+    "form": "City form combines City of Toronto 3D Massing, OpenStreetMap 3D parts, Overture Maps and open elevation data; colors, windows and trees are stylized.",
     "credits": [
-      "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
-      " and Overture Maps Foundation. Neighbourhoods & transit schedules: ", ["City of Toronto Open Data", "https://open.toronto.ca/"],
+      "City form: ", ["City of Toronto 3D Massing", "https://open.toronto.ca/dataset/3d-massing/"],
+      ", © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+      " and Overture Maps Foundation. Transit, traffic cameras & road restrictions: ", ["City of Toronto Open Data", "https://open.toronto.ca/"],
       " and ", ["TTC", "https://www.ttc.ca/"],
       ". Bike Share: ", ["Bike Share Toronto", "https://bikesharetoronto.com/"],
       ". Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). ",

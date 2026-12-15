@@ -24,6 +24,30 @@
     "adapter": "cities/toronto/adapters/transit/ttc.ts"
   },
   {
+    "id": "ttc-alerts",
+    "name": "TTC live service alerts and accessibility outages",
+    "provider": "Toronto Transit Commission (TTC)",
+    "category": "transit",
+    "docs": "https://www.ttc.ca/service-alerts",
+    "endpoint": "https://alerts.ttc.ca/api/alerts/live-alerts",
+    "dataType": "JSON alerts and elevator/escalator outages",
+    "coverage": "TTC subway, streetcar and bus network",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 2 min",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Public TTC service feed",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200; 18 route alerts and 13 elevator/escalator accessibility alerts"
+    },
+    "limitations": "Surface bus route alerts without named subway stations are area-wide rather than point-located.",
+    "adapter": "cities/toronto/adapters/transit/ttc-alerts.ts"
+  },
+  {
     "id": "bikeshare-toronto",
     "name": "Bike Share Toronto stations",
     "provider": "Bike Share Toronto / Toronto Parking Authority",
@@ -46,6 +70,54 @@
     },
     "limitations": "Stations outside the baked map bounds are filtered out.",
     "adapter": "cities/toronto/adapters/transit/bikeshare.ts"
+  },
+  {
+    "id": "toronto-cameras",
+    "name": "City of Toronto RESCU traffic cameras",
+    "provider": "City of Toronto Transportation Services",
+    "category": "roads",
+    "docs": "https://open.toronto.ca/dataset/traffic-cameras/",
+    "endpoint": "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/a3309088-5fd4-4d34-8297-77c8301840ac/resource/4a568300-c7f8-496d-b150-dff6f5dc6d4f/download/traffic-camera-list-4326.geojson",
+    "dataType": "GeoJSON camera directory + JPEG stills",
+    "coverage": "Toronto arterial roads and expressways (336 cameras)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "polled every 10 min; images loaded on demand",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Open Government Licence – Toronto",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200; 336 camera locations and JPEG stills verified"
+    },
+    "limitations": "Stills refresh periodically rather than live video.",
+    "adapter": "cities/toronto/adapters/roads/cameras.ts"
+  },
+  {
+    "id": "toronto-roads",
+    "name": "City of Toronto road restrictions",
+    "provider": "City of Toronto Transportation Services",
+    "category": "roads",
+    "docs": "https://open.toronto.ca/dataset/road-restrictions/",
+    "endpoint": "https://secure.toronto.ca/opendata/cart/road_restrictions/v3?format=json",
+    "dataType": "JSON active closures and construction restrictions",
+    "coverage": "City of Toronto street network",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 5 min",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Open Government Licence – Toronto",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200; 1,911 total entries filtered to top active closures by road class and impact"
+    },
+    "limitations": "Capped at 250 highest-impact active closures per poll to keep live updates concise.",
+    "adapter": "cities/toronto/adapters/roads/restrictions.ts"
   },
   {
     "id": "water-toronto",
@@ -94,5 +166,53 @@
     },
     "limitations": "Ended alerts remain in the GeoMet collection briefly and are filtered out by status_en and end time.",
     "adapter": "cities/toronto/adapters/env/alerts.ts"
+  },
+  {
+    "id": "eccc-stations",
+    "name": "Environment Canada surface weather stations",
+    "provider": "Environment and Climate Change Canada (MSC GeoMet SWOB)",
+    "category": "weather",
+    "docs": "https://api.weather.gc.ca/",
+    "endpoint": "https://api.weather.gc.ca/collections/swob-realtime/items",
+    "dataType": "OGC API Features GeoJSON minute/hourly surface observations",
+    "coverage": "Toronto City, Pearson (CYYZ), Billy Bishop (CYTZ), Hwy 404/401",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; polled every 10 min",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Open Government Licence – Canada",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "HTTP 200 GeoJSON; live readings from Toronto City, Pearson and Billy Bishop"
+    },
+    "limitations": "Some stations omit wind fields in automated SWOB packets.",
+    "adapter": "cities/toronto/adapters/env/stations.ts"
+  },
+  {
+    "id": "toronto-venues",
+    "name": "Major Toronto venues and landmarks",
+    "provider": "Curated local coordinates",
+    "category": "culture",
+    "docs": null,
+    "endpoint": null,
+    "dataType": "Static venue coordinates and capacities",
+    "coverage": "Downtown and Exhibition Place",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Open facts",
+    "class": "static",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-14",
+      "result": "12 major Toronto venues emitted"
+    },
+    "limitations": "Static directory.",
+    "adapter": "cities/toronto/adapters/culture/venues.ts"
   }
 ]
