@@ -59,7 +59,7 @@ export function stadiumRoof(version: string, key: string, s: {
 export interface Transport {
   routes: Record<string, string>;
   regional: Record<string, { name: string; color: string; paths: number[][] }>;
-  stations: Record<string, { name: string; at: [number, number]; lines: string[]; entrances: [string, number, number][] }>;
+  stations: Record<string, { name: string; at: [number, number]; lines: string[]; entrances: [string, number, number][]; platforms?: string[] }>;
   sources: Record<string, { start: string; end: string; version: string }>;
 }
 
@@ -67,6 +67,59 @@ export function islandFerry(label: string) {
   // Only match named municipal vessels. A generic AIS passenger class also includes tours.
   return /^(?:(?:mv|ms|ferry) )?(?:ongiara|sam mcbride|william inglis|thomas rennie)$/i.test(
     label.replace(/[.\/]/g, '').trim().replace(/\s+/g, ' '));
+}
+
+export interface CnTowerLightsEnv {
+  date: string;
+  title: string;
+  colorText: string;
+  colors: string[];
+  standard: boolean;
+  dim?: boolean;
+  rainbow?: boolean;
+  next?: {
+    date: string;
+    title: string;
+    colorText: string;
+    colors: string[];
+  } | null;
+  url?: string;
+}
+
+type Rgb = [number, number, number];
+const DEFAULT_PALETTE: { c0: Rgb; c1: Rgb; c2: Rgb; mode: number } = {
+  c0: [0.12, 0.34, 0.84],
+  c1: [0.62, 0.73, 1.0],
+  c2: [0.72, 0.87, 1.0],
+  mode: 0,
+};
+
+function parseHexRgb(hex: string): Rgb | null {
+  const s = hex.trim();
+  const full = /^#([0-9a-f]{3})$/i.exec(s);
+  const h = full ? `#${full[1][0]}${full[1][0]}${full[1][1]}${full[1][1]}${full[1][2]}${full[1][2]}` : s;
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h);
+  if (!m) return null;
+  const r = parseInt(m[1], 16) / 255;
+  const g = parseInt(m[2], 16) / 255;
+  const b = parseInt(m[3], 16) / 255;
+  if (r < 0.05 && g < 0.05 && b < 0.05) return [0.06, 0.06, 0.08];
+  return [r, g, b];
+}
+
+export function cnTowerPalette(lights: CnTowerLightsEnv | undefined): { c0: Rgb; c1: Rgb; c2: Rgb; mode: number } {
+  if (!lights) return DEFAULT_PALETTE;
+  if (lights.rainbow) return { c0: [0.9, 0.2, 0.2], c1: [0.2, 0.8, 0.3], c2: [0.2, 0.5, 1.0], mode: 2 };
+  if (lights.dim) return { c0: [0.25, 0.25, 0.28], c1: [0.25, 0.25, 0.28], c2: [0.35, 0.35, 0.38], mode: 3 };
+  const cols = (lights.colors ?? []).map(parseHexRgb).filter((c): c is Rgb => c != null);
+  if (!cols.length) return { ...DEFAULT_PALETTE, mode: 1 };
+  if (cols.length === 1) {
+    const [a] = cols;
+    const c2: Rgb = [a[0] * 0.65 + 0.35, a[1] * 0.65 + 0.35, a[2] * 0.65 + 0.35];
+    return { c0: a, c1: a, c2, mode: 1 };
+  }
+  if (cols.length === 2) return { c0: cols[0], c1: cols[1], c2: cols[0], mode: 1 };
+  return { c0: cols[0], c1: cols[1], c2: cols[2], mode: 1 };
 }
 
 export function historicalRoute(id: string, label: string, stored?: string) {

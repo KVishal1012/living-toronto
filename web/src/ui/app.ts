@@ -1,4 +1,4 @@
-import { islandFerry, heightNote, routeAlerts, routeView } from '../live/toronto.ts';
+import { islandFerry, heightNote, routeAlerts, routeView, type CnTowerLightsEnv } from '../live/toronto.ts';
 import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from '../../../shared/model.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
@@ -101,7 +101,21 @@ export class App {
     else if (e.kind === 'station') { kick = 'Station'; rows.push(h('div', { class: 'lines' }, ...(p.names ?? p.lines ?? []).map((n: string, i: number) => h('span', { style: `--c:${/^#[0-9a-f]{3,8}$/i.test(p.colors?.[i] ?? '') ? p.colors[i] : '#777'}` }, n))), this.row('Accessible', p.accessible == null ? null : p.accessible ? 'Yes' : 'No')); }
     else { for (const r of (p.readings ?? []).slice(0, 10)) rows.push(this.row(r.name, `${r.value}${r.unit ? ' ' + r.unit : ''}`)); for (const [k, v] of Object.entries(p)) if (!['readings', 'color', 'image', 'url', 'layer', 'venue', 'colors', 'lines', 'names', 'modes', 'stopId', 'path', 'attribution', 'lat', 'lon'].includes(k) && (typeof v === 'string' || typeof v === 'number') && rows.length < 10) rows.push(this.row(k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), String(v))); if (e.kind === 'venue') kick = 'Venue'; }
     const img = safeUrl(p.image), url = safeUrl(p.url);
-    return [h('p', { class: 'kick' }, kick), h('h2', {}, title), img ? h('figure', {}, h('img', { src: '/api/img?u=' + encodeURIComponent(img) + '&t=' + Math.floor(Date.now() / 60000), alt: e.label, loading: 'lazy' }), p.attribution ? h('figcaption', {}, p.attribution) : null) : null, h('dl', {}, ...rows.filter(Boolean) as Node[]), mv ? h('div', { class: 'acts' }, this.en.rig.follow ? h('button', { onclick: () => { this.en.rig.follow = null; this.refreshPanel(true); } }, 'Stop following') : h('button', { class: 'pri', onclick: () => this.follow() }, 'Follow'), h('button', { onclick: () => this.ride(), title: 'Follow from just behind, turning as it turns' }, this.riding === e.id ? 'Riding' : 'Ride along'), url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'More') : null) : h('div', { class: 'acts' }, h('button', { onclick: () => this.fly(e.lon, e.lat) }, 'Go there'), url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'More') : null), this.prov(e.source, e.t, e.basis), air ? h('p', { class: 'note' }, (METRIC ? 'Altitude is compressed in the scene above 250 m.' : 'Altitude is compressed in the scene above 800 ft.') + ' Routes are community schedules and can be wrong.') : null];
+    return [h('p', { class: 'kick' }, kick), h('h2', {}, title), img ? h('figure', {}, h('img', { src: '/api/img?u=' + encodeURIComponent(img) + '&t=' + Math.floor(Date.now() / 60000), alt: e.label, loading: 'lazy' }), p.attribution ? h('figcaption', {}, p.attribution) : null) : null, h('dl', {}, ...rows.filter(Boolean) as Node[]), e.id === 'venues:cn-tower' ? this.cnTowerLights() : null, mv ? h('div', { class: 'acts' }, this.en.rig.follow ? h('button', { onclick: () => { this.en.rig.follow = null; this.refreshPanel(true); } }, 'Stop following') : h('button', { class: 'pri', onclick: () => this.follow() }, 'Follow'), h('button', { onclick: () => this.ride(), title: 'Follow from just behind, turning as it turns' }, this.riding === e.id ? 'Riding' : 'Ride along'), url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'More') : null) : h('div', { class: 'acts' }, h('button', { onclick: () => this.fly(e.lon, e.lat) }, 'Go there'), url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'More') : null), this.prov(e.source, e.t, e.basis), air ? h('p', { class: 'note' }, (METRIC ? 'Altitude is compressed in the scene above 250 m.' : 'Altitude is compressed in the scene above 800 ft.') + ' Routes are community schedules and can be wrong.') : null];
+  }
+  private cnTowerLights(): Node | null {
+    const l = this.clock.env<CnTowerLightsEnv>('cnTowerLights');
+    if (!l) return null;
+    const hexOk = (c: string) => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : '#888');
+    const url = safeUrl(l.url);
+    return h('div', {},
+      h('h3', {}, 'Tonight’s lighting'),
+      h('div', { class: 'cn-lights' },
+        h('div', { class: 'cn-swatches' }, ...(l.colors ?? []).slice(0, 6).map((c) => h('i', { class: 'cn-swatch', style: `background:${hexOk(c)}` }))),
+        h('div', {}, h('p', {}, l.title), l.colorText ? h('p', { class: 'quiet' }, l.colorText) : null)),
+      l.next ? h('p', { class: 'note' }, `Next: ${l.next.date} · ${l.next.title}${l.next.colorText ? ` (${l.next.colorText})` : ''}`) : null,
+      url ? h('p', { class: 'credits' }, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'CN Tower lighting schedule')) : null,
+      h('p', { class: 'prov soft' }, h('b', {}, 'Scheduled'), ' · CN Tower lighting schedule'));
   }
   private event(e: CityEvent): (Node | null)[] {
     const p = e.props as any, now = this.clock.now(), url = safeUrl(e.url), when = e.start ? (p.allDay ? fDay(e.start) : fWhen(e.start, now)) + (e.end && e.end > e.start + 60e3 && e.end - e.start < 40 * 86400e3 && !p.allDay ? ` – ${dayKey(e.end) === dayKey(e.start) ? fTime(e.end) : fWhen(e.end, now)}` : '') : null; const skip = ['venue', 'path', 'polygon', 'state', 'color', 'layer', 'home', 'away', 'score', 'allDay', 'league', 'period', 'url', 'image', 'approx']; const kick = e.kind === '311' ? '311 request' : (e.kind[0].toUpperCase() + e.kind.slice(1)).replace(/-/g, ' ');
@@ -148,6 +162,7 @@ export class App {
     return [h('p', { class: 'kick' }, s.kick ?? hood ?? 'Building'), h('h2', {}, title), h('dl', {}, ...(rows.filter(Boolean) as Node[])),
       ...parts.filter(([, l]) => l.some(Boolean)).flatMap(([name, l]) => [h('h3', { class: 'part' }, name), h('dl', {}, ...(l.filter(Boolean) as Node[]))]),
       src.length ? h('p', { class: 'prov soft' }, `Record: ${src.join('; ')}.${s.recMeta?.by === 'parcel' ? ' Kept by lot, so every building on the lot shows the same record.' : ''}`) : null,
+      CITY.id === 'toronto' && s.t === 'building' && s.name === 'CN Tower' ? this.cnTowerLights() : null,
       CITY.id === 'toronto' && !s.prov ? h('p', { class: 'prov soft' }, heightNote(this.en.city.version, s.id, s.name, s.top - s.base)) : null,
       s.prov ? h('p', { class: 'prov soft' }, s.prov) : TEXT.buildingCore && hood ? h('p', { class: 'prov soft' }, TEXT.buildingCore) : h('p', { class: 'prov soft' }, TEXT.buildingRest ?? 'Footprint: OpenStreetMap and Overture. Height: recorded where known, otherwise estimated from the kind of building')];
   }
@@ -235,6 +250,7 @@ export class App {
         this.drawer.querySelector<HTMLSelectElement>('select[aria-label="Station"]')?.focus();
       }) : null,
       station ? h('p', {}, station.entrances.length ? 'Entrances in turquoise' : 'No entrance coordinates supplied.') : null,
+      station && this.live.entities.has('ttc-stations:' + this.station) ? h('button', { class: 'ttc-notice', onclick: () => { this.close(); this.select({ t: 'entity', id: 'ttc-stations:' + this.station }); } }, 'Live departures') : null,
       ...station?.entrances.map(([label,x,z]) => h('button',{class:'ttc-notice',onclick:()=>{ this.close(); locate(x,z); }},label)) ?? [],
       selected && !regional ? menu('Follow vehicle', vehicles.length ? 'Follow a vehicle (' + vehicles.length + ')' : 'No vehicle reports for this route',
         vehicles.map(e => [e.id, e.kind + ' · ' + e.id.split(':').pop()]),'',follow) : null,

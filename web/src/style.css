@@ -62,3 +62,6 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
   .ttc-routes select { font-size:16px }
 }
 .regional-map { display:block; width:100%; aspect-ratio:5/3; border-radius:8px; margin:8px 0 }
+.cn-lights { display:flex; align-items:flex-start; gap:10px; margin:6px 0 }
+.cn-swatches { display:flex; flex-wrap:wrap; gap:4px; max-width:54px; padding-top:3px }
+.cn-swatch { display:inline-block; width:10px; height:10px; border-radius:50%; border:1px solid #f2eee533 }

@@ -49,12 +49,16 @@ for agency, stem in sources.items():
             trips[t['trip_id']] = k
         stops = {s['stop_id']: s for s in rows('stops')}
         served = defaultdict(set)
+        platforms = defaultdict(set)
         for stop in rows('stop_times'):
             k = trips.get(stop['trip_id'])
             if not k:
                 continue
             s = stops[stop['stop_id']]
-            served[s['parent_station'] or s['stop_id']].add(k)
+            parent = s['parent_station'] or s['stop_id']
+            served[parent].add(k)
+            if agency == 'TTC':
+                platforms[parent].add(s['stop_code'] or s['stop_id'])
         if agency == 'TTC':
             result['routes'] = {k: r['route_long_name'] for k, r in routes.items()}
             for key, services in served.items():
@@ -62,7 +66,7 @@ for agency, stem in sources.items():
                 if s['location_type'] != '1':
                     continue
                 result['stations'][key] = dict(name=s['stop_name'], at=project(s['stop_lon'], s['stop_lat']),
-                    lines=sorted(services), entrances=[])
+                    lines=sorted(services), entrances=[], platforms=sorted(platforms[key]))
             for s in stops.values():
                 st = result['stations'].get(s['parent_station'])
                 if st and s['location_type'] == '2' and s['stop_lon'] and s['stop_lat']:

@@ -121,11 +121,28 @@ void main(){
   if(capped && distance(vW.xz,vec2(-311.16,1181.50))<29. && (tint==9||tint==2||tint==6)){
     float ring=1.-smoothstep(1.,3.,min(abs(vH-342.5),abs(vH-358.5)));
     float pod=1.-smoothstep(1.,2.5,abs(vH-448.5));
-    vec3 light=vec3(.12,.34,.84)*(.17+.26*smoothstep(50.,335.,vH));
-    if(tint==2) light=vec3(.95,.65,.32)*.62;
-    if(vH>373.) light=vec3(.62,.73,1.)*.42;
+    vec3 light,ringCol;
+    if(uTowerMode<.5){
+      light=vec3(.12,.34,.84)*(.17+.26*smoothstep(50.,335.,vH));
+      if(vH>373.) light=vec3(.62,.73,1.)*.42;
+      ringCol=vec3(.72,.87,1.);
+    } else if(uTowerMode>1.5 && uTowerMode<2.5){
+      vec3 specCol=.55+.45*cos(6.28318*(clamp((vH-40.)/420.,0.,1.)*1.15-uTime*.045+vec3(0.,.33,.67)));
+      light=specCol*(.28+.32*smoothstep(50.,370.,vH));
+      ringCol=specCol;
+    } else if(uTowerMode>2.5){
+      light=uTowerC0*.25;
+      ringCol=uTowerC2*.35;
+    } else {
+      float pulse=.9+.1*sin(vH*.05-uTime*.9);
+      vec3 band=mix(uTowerC0,uTowerC1,smoothstep(130.,220.,vH));
+      band=mix(band,uTowerC2,smoothstep(300.,385.,vH));
+      light=band*(.26+.34*smoothstep(50.,370.,vH))*pulse;
+      ringCol=mix(uTowerC2,vec3(1.),.35);
+    }
+    if(tint==2) light=uTowerMode<.5 ? vec3(.95,.65,.32)*.62 : mix(vec3(.95,.65,.32)*.62,uTowerC1*.55,.35);
     if(vH>506.) light=vec3(1.,.08,.035)*1.3;
-    emit=(light+vec3(.72,.87,1.)*(ring+pod))*uLamps*(1.-uPlain);
+    emit=(light+ringCol*(ring+pod))*uLamps*(1.-uPlain);
   }` : ''}
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);

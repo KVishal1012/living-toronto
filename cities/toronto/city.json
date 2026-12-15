@@ -74,8 +74,8 @@
     "picture": "Downtown Toronto, CN Tower and Toronto Harbour as a 3D miniature",
     "searchHint": "Try “CN Tower”, “501”, “Pearson”, “Bike Share” or “Lake Ontario”.",
     "more": [
-      "Watch TTC buses and streetcars move along their routes across Toronto, check subway alerts, or follow flights approaching Pearson and Billy Bishop.",
-      "Click a bus, streetcar, vessel or aircraft and choose Ride along to travel behind it.",
+      "Watch TTC buses and streetcars move along their routes across Toronto, check subway alerts and live next-train station departures, or follow flights approaching Pearson and Billy Bishop.",
+      "Click a bus, streetcar, vessel or aircraft and choose Ride along to travel behind it, or click the CN Tower for tonight's live lighting theme.",
       "Open traffic cameras, active road closures, Bike Share docks, Environment Canada weather stations and the Toronto Harbour water gauge."
     ],
     "buildingCore": "Form: City of Toronto 2026 3D Massing, OpenStreetMap 3D parts and Overture Maps",
@@ -91,7 +91,7 @@
       "Weather & water: ", ["Environment and Climate Change Canada", "https://api.weather.gc.ca/"],
       ", ", ["Fisheries and Oceans Canada (CHS IWLS)", "https://api-iwls.dfo-mpo.gc.ca/"],
       " and ", ["Open-Meteo", "https://open-meteo.com/"], " (CC BY 4.0). ",
-      "Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, ", ["Satvisor orbital mirror", "https://github.com/satvisorcom/satvisor-data"], ", USGS."
+      "Landmarks & science: ", ["CN Tower lighting schedule", "https://www.cntower.ca/lighting-schedule"], ", ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, ", ["Satvisor orbital mirror", "https://github.com/satvisorcom/satvisor-data"], ", USGS."
     ],
     "standing": "An independent open-data experiment. Not affiliated with or endorsed by the TTC, the City of Toronto, Environment and Climate Change Canada, or any data provider. Not for navigation, safety or travel decisions. No accounts, no tracking."
   },
