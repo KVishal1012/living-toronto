@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: living-toronto
+    runtime: node
+    plan: free
+    region: ohio
+    repo: https://github.com/KVishal1012/living-toronto
+    branch: codex/toronto-live-explorer
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run build && sh tools/get-city.sh && npm prune --omit=dev
+    startCommand: mkdir -p data && node --import tsx server/src/main.ts
+    healthCheckPath: /city/meta.json
+    envVars:
+      - key: CITY
+        value: toronto
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: "1"
+      - key: TRUST_PROXY
+        value: proxy
+      - key: AIRCRAFT_PROVIDER
+        value: adsb.lol
+      - key: TILE_CACHE_MB
+        value: "24"
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=256"
+      - key: FRAME_HOURS
+        value: "6"
+      - key: EVENT_DAYS
+        value: "2"

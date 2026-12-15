@@ -87,7 +87,7 @@ const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'stri
 // a form may post nowhere, unless the city has an email signup: then to that one address
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'self'" + (onSpace ? " https://huggingface.co" : "") + "; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
 /** Absolute URLs for link previews need the public address. */
-const PUBLIC_URL = (process.env.PUBLIC_URL ?? (onSpace ? 'https://' + spaceHost : '')).replace(/\/+$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? (onSpace ? 'https://' + spaceHost : '')).replace(/\/+$/, '');
 let indexHtml: Buffer | null = null;
 function index(req: IncomingMessage, res: ServerResponse) {
   indexHtml ??= Buffer.from(readFileSync(join(DIST, 'index.html'), 'utf8').replace('__MOUNTED_LAYERS__', installedLayers(tilesDir())).replaceAll('%PUBLIC_URL%', PUBLIC_URL));
