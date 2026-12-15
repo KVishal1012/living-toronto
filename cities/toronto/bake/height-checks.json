@@ -1,0 +1,1200 @@
+{
+  "version": "bbfa9d42e2",
+  "checks": {
+    "-12_15:56": {
+      "name": "Transit City 2",
+      "model": 175.0,
+      "result": "unresolved"
+    },
+    "-12_16:31": {
+      "name": "",
+      "model": 166.0,
+      "result": "unresolved"
+    },
+    "-12_16:35": {
+      "name": "",
+      "model": 156.0,
+      "result": "unresolved"
+    },
+    "-12_16:38": {
+      "name": "Transit City 1",
+      "model": 175.0,
+      "result": "unresolved"
+    },
+    "-12_16:39": {
+      "name": "Transit City 3",
+      "model": 178.0,
+      "result": "unresolved"
+    },
+    "-13_-2:354": {
+      "name": "",
+      "model": 161.25,
+      "result": "ambiguous",
+      "overlap": 0.212,
+      "candidate": 12132,
+      "reference": 4.5
+    },
+    "-1_-1:10": {
+      "name": "Three Hundred Front Street West",
+      "model": 172.75,
+      "result": "ambiguous",
+      "overlap": 0.583,
+      "candidate": 2633,
+      "reference": 158.0
+    },
+    "-1_-1:55": {
+      "name": "",
+      "model": 158.0,
+      "result": "ambiguous",
+      "overlap": 0.932,
+      "candidate": 2630,
+      "reference": 153.9
+    },
+    "-1_-1:75": {
+      "name": "",
+      "model": 153.5,
+      "result": "ambiguous",
+      "overlap": 0.258,
+      "candidate": 3391,
+      "reference": 10.8
+    },
+    "-1_-1:350": {
+      "name": "Shangri-La",
+      "model": 214.0,
+      "result": "unresolved"
+    },
+    "-1_-1:362": {
+      "name": "Theatre Park",
+      "model": 157.25,
+      "result": "consistent",
+      "overlap": 0.82,
+      "candidate": 2615,
+      "reference": 157.3
+    },
+    "-1_-1:399": {
+      "name": "PJ Condos",
+      "model": 158.0,
+      "result": "consistent",
+      "overlap": 0.806,
+      "candidate": 2626,
+      "reference": 157.0
+    },
+    "-1_-1:421": {
+      "name": "Festival Tower",
+      "model": 157.0,
+      "result": "ambiguous",
+      "overlap": 0.28,
+      "candidate": 2635,
+      "reference": 157.0
+    },
+    "-1_-1:423": {
+      "name": "Bell Lightbox",
+      "model": 157.0,
+      "result": "consistent",
+      "overlap": 0.931,
+      "candidate": 2635,
+      "reference": 157.0
+    },
+    "-1_-1:427": {
+      "name": "Theatre District Residence",
+      "model": 159.25,
+      "result": "ambiguous",
+      "overlap": 0.468,
+      "candidate": 2629,
+      "reference": 158.1
+    },
+    "-1_-1:439": {
+      "name": "",
+      "model": 159.5,
+      "result": "ambiguous",
+      "overlap": 0.249,
+      "candidate": 2632,
+      "reference": 157.8
+    },
+    "-1_-1:443": {
+      "name": "Nobu",
+      "model": 157.5,
+      "result": "consistent",
+      "overlap": 0.84,
+      "candidate": 2631,
+      "reference": 157.5
+    },
+    "-1_-1:462": {
+      "name": "The Ritz-Carlton Hotel",
+      "model": 210.0,
+      "result": "ambiguous",
+      "overlap": 0.569,
+      "candidate": 2616,
+      "reference": 209.5
+    },
+    "-1_-1:463": {
+      "name": "RBC Centre",
+      "model": 184.75,
+      "result": "consistent",
+      "overlap": 0.86,
+      "candidate": 2613,
+      "reference": 184.8
+    },
+    "-1_-1:467": {
+      "name": "TD Terrace",
+      "model": 239.75,
+      "result": "ambiguous",
+      "overlap": 0.307,
+      "candidate": 2617,
+      "reference": 239.9
+    },
+    "-1_-1:505": {
+      "name": "",
+      "model": 158.0,
+      "result": "unresolved"
+    },
+    "-1_-1:510": {
+      "name": "",
+      "model": 186.75,
+      "result": "unresolved"
+    },
+    "-1_-1:512": {
+      "name": "",
+      "model": 239.75,
+      "result": "unresolved"
+    },
+    "-1_-1:513": {
+      "name": "",
+      "model": 157.75,
+      "result": "unresolved"
+    },
+    "-1_-1:515": {
+      "name": "",
+      "model": 266.5,
+      "result": "unresolved"
+    },
+    "-1_-2:0": {
+      "name": "CN Tower",
+      "model": 553.25,
+      "result": "parametric"
+    },
+    "-1_-2:5": {
+      "name": "Southcore Financial Centre Delta Hotel",
+      "model": 160.0,
+      "result": "unresolved"
+    },
+    "-1_-2:35": {
+      "name": "Montage",
+      "model": 156.0,
+      "result": "ambiguous",
+      "overlap": 0.201,
+      "candidate": 520,
+      "reference": 141.8
+    },
+    "-1_-2:40": {
+      "name": "Harbourview Estates 2",
+      "model": 158.0,
+      "result": "consistent",
+      "overlap": 0.828,
+      "candidate": 2634,
+      "reference": 148.4
+    },
+    "-1_-2:41": {
+      "name": "",
+      "model": 162.5,
+      "result": "unresolved"
+    },
+    "-1_-2:42": {
+      "name": "",
+      "model": 162.75,
+      "result": "ambiguous",
+      "overlap": 0.484,
+      "candidate": 521,
+      "reference": 145.7
+    },
+    "-1_-2:79": {
+      "name": "Rogers Centre",
+      "model": 94.25,
+      "result": "ambiguous",
+      "overlap": 0.185,
+      "candidate": 2681,
+      "reference": 94.3
+    },
+    "-1_-2:109": {
+      "name": "Canada House",
+      "model": 232.0,
+      "result": "consistent",
+      "overlap": 0.903,
+      "candidate": 522,
+      "reference": 231.9
+    },
+    "-1_-2:114": {
+      "name": "",
+      "model": 175.75,
+      "result": "ambiguous",
+      "overlap": 0.319,
+      "candidate": 37788,
+      "reference": 175.8
+    },
+    "-1_-2:122": {
+      "name": "",
+      "model": 175.75,
+      "result": "unresolved"
+    },
+    "-1_0:14": {
+      "name": "Toronto City Hall",
+      "model": 100.5,
+      "result": "consistent",
+      "overlap": 0.948,
+      "candidate": 3786,
+      "reference": 100.5
+    },
+    "-1_0:50": {
+      "name": "Residences of College Park South",
+      "model": 155.0,
+      "result": "consistent",
+      "overlap": 0.832,
+      "candidate": 2507,
+      "reference": 155.1
+    },
+    "-1_0:52": {
+      "name": "Residences of College Park North",
+      "model": 169.25,
+      "result": "unresolved"
+    },
+    "-1_0:140": {
+      "name": "",
+      "model": 207.0,
+      "result": "unresolved"
+    },
+    "-1_0:180": {
+      "name": "Industrial Alliance",
+      "model": 207.75,
+      "result": "consistent",
+      "overlap": 0.874,
+      "candidate": 2496,
+      "reference": 207.8
+    },
+    "-1_0:483": {
+      "name": "",
+      "model": 166.0,
+      "result": "consistent",
+      "overlap": 0.809,
+      "candidate": 2506,
+      "reference": 165.9
+    },
+    "-1_0:486": {
+      "name": "YC Condos",
+      "model": 202.0,
+      "result": "consistent",
+      "overlap": 0.905,
+      "candidate": 2511,
+      "reference": 198.0
+    },
+    "-1_1:35": {
+      "name": "",
+      "model": 161.5,
+      "result": "ambiguous",
+      "overlap": 0.437,
+      "candidate": 2219,
+      "reference": 161.4
+    },
+    "-1_1:76": {
+      "name": "",
+      "model": 180.25,
+      "result": "ambiguous",
+      "overlap": 0.106,
+      "candidate": 2237,
+      "reference": 180.2
+    },
+    "-1_1:148": {
+      "name": "",
+      "model": 159.75,
+      "result": "ambiguous",
+      "overlap": 0.202,
+      "candidate": 4229639,
+      "reference": 159.6
+    },
+    "-1_1:150": {
+      "name": "One Bloor East",
+      "model": 233.0,
+      "result": "unresolved"
+    },
+    "-1_1:151": {
+      "name": "One Bloor West",
+      "model": 308.5,
+      "result": "unresolved"
+    },
+    "-1_1:155": {
+      "name": "The Uptown Residences",
+      "model": 158.5,
+      "result": "consistent",
+      "overlap": 0.912,
+      "candidate": 2221,
+      "reference": 158.6
+    },
+    "-1_1:157": {
+      "name": "Manulife Centre",
+      "model": 169.25,
+      "result": "ambiguous",
+      "overlap": 0.464,
+      "candidate": 2222,
+      "reference": 162.2
+    },
+    "-1_1:250": {
+      "name": "",
+      "model": 212.25,
+      "result": "consistent",
+      "overlap": 0.804,
+      "candidate": 2238,
+      "reference": 212.2
+    },
+    "-1_1:293": {
+      "name": "Casa III",
+      "model": 179.5,
+      "result": "unresolved"
+    },
+    "-1_1:294": {
+      "name": "Casa II",
+      "model": 188.5,
+      "result": "consistent",
+      "overlap": 0.84,
+      "candidate": 2214,
+      "reference": 188.4
+    },
+    "-1_1:299": {
+      "name": "Chaz",
+      "model": 156.0,
+      "result": "ambiguous",
+      "overlap": 0.359,
+      "candidate": 37390,
+      "reference": 152.5
+    },
+    "-1_1:300": {
+      "name": "Casa I",
+      "model": 153.0,
+      "result": "consistent",
+      "overlap": 0.921,
+      "candidate": 37389,
+      "reference": 149.5
+    },
+    "-1_1:310": {
+      "name": "",
+      "model": 162.5,
+      "result": "ambiguous",
+      "overlap": 0.49,
+      "candidate": 2217,
+      "reference": 162.5
+    },
+    "-1_1:361": {
+      "name": "",
+      "model": 182.0,
+      "result": "ambiguous",
+      "overlap": 0.229,
+      "candidate": 2220,
+      "reference": 181.1
+    },
+    "-1_1:369": {
+      "name": "Wellesley on the Park Condominium",
+      "model": 196.5,
+      "result": "consistent",
+      "overlap": 0.951,
+      "candidate": 2218,
+      "reference": 196.5
+    },
+    "-1_1:375": {
+      "name": "Teahouse",
+      "model": 171.0,
+      "result": "ambiguous",
+      "overlap": 0.519,
+      "candidate": 2512,
+      "reference": 168.8
+    },
+    "-1_1:393": {
+      "name": "",
+      "model": 180.25,
+      "result": "unresolved"
+    },
+    "-1_1:394": {
+      "name": "",
+      "model": 159.5,
+      "result": "unresolved"
+    },
+    "-1_1:395": {
+      "name": "",
+      "model": 162.0,
+      "result": "unresolved"
+    },
+    "-1_2:648": {
+      "name": "Four Seasons",
+      "model": 210.0,
+      "result": "ambiguous",
+      "overlap": 0.409,
+      "candidate": 37161,
+      "reference": 206.9
+    },
+    "-1_2:661": {
+      "name": "11 Yorkville Condo",
+      "model": 218.75,
+      "result": "unresolved"
+    },
+    "-1_2:663": {
+      "name": "1 Yorkville",
+      "model": 183.0,
+      "result": "ambiguous",
+      "overlap": 0.518,
+      "candidate": 4315,
+      "reference": 48.1
+    },
+    "-1_2:664": {
+      "name": "Eight Cumberland",
+      "model": 164.25,
+      "result": "unresolved"
+    },
+    "-21_-7:125": {
+      "name": "Absolute World - North",
+      "model": 158.0,
+      "result": "unresolved"
+    },
+    "-21_-7:127": {
+      "name": "Absolute World - South",
+      "model": 175.75,
+      "result": "unresolved"
+    },
+    "-22_-8:150": {
+      "name": "M1",
+      "model": 197.75,
+      "result": "unresolved"
+    },
+    "-22_-8:151": {
+      "name": "M2",
+      "model": 197.75,
+      "result": "unresolved"
+    },
+    "-22_-8:549": {
+      "name": "M3",
+      "model": 260.25,
+      "result": "unresolved"
+    },
+    "-22_-9:219": {
+      "name": "Pinnacle Grand Park 2",
+      "model": 152.0,
+      "result": "unresolved"
+    },
+    "-2_0:697": {
+      "name": "New Residence (New College)",
+      "model": 151.5,
+      "result": "consistent",
+      "overlap": 0.815,
+      "candidate": 756,
+      "reference": 151.4
+    },
+    "-2_0:1227": {
+      "name": "Bahen Centre for Information Technology",
+      "model": 218.25,
+      "result": "ambiguous",
+      "overlap": 0.357,
+      "candidate": 699,
+      "reference": 218.2
+    },
+    "-2_0:1243": {
+      "name": "",
+      "model": 218.25,
+      "result": "unresolved"
+    },
+    "-2_1:246": {
+      "name": "Ontario Institute for Studies in Education (University of Toronto)",
+      "model": 155.0,
+      "result": "consistent",
+      "overlap": 0.705,
+      "candidate": 678,
+      "reference": 155.0
+    },
+    "-2_1:562": {
+      "name": "Robarts Library",
+      "model": 222.0,
+      "result": "consistent",
+      "overlap": 0.687,
+      "candidate": 652,
+      "reference": 221.9
+    },
+    "-2_1:888": {
+      "name": "Warren Stevens Building",
+      "model": 152.0,
+      "result": "consistent",
+      "overlap": 0.819,
+      "candidate": 763,
+      "reference": 152.1
+    },
+    "-2_5:1395": {
+      "name": "Quantum 2",
+      "model": 174.0,
+      "result": "consistent",
+      "overlap": 0.804,
+      "candidate": 915,
+      "reference": 161.5
+    },
+    "-2_5:1401": {
+      "name": "2221 Yonge",
+      "model": 193.0,
+      "result": "unresolved"
+    },
+    "-2_6:1151": {
+      "name": "eCondos",
+      "model": 196.0,
+      "result": "consistent",
+      "overlap": 0.902,
+      "candidate": 914,
+      "reference": 194.6
+    },
+    "-2_6:1154": {
+      "name": "E2",
+      "model": 156.25,
+      "result": "ambiguous",
+      "overlap": 0.499,
+      "candidate": 922,
+      "reference": 156.2
+    },
+    "-3_11:1006": {
+      "name": "",
+      "model": 171.25,
+      "result": "consistent",
+      "overlap": 0.85,
+      "candidate": 591,
+      "reference": 171.4
+    },
+    "-3_11:1007": {
+      "name": "Hullmark Centre",
+      "model": 170.5,
+      "result": "ambiguous",
+      "overlap": 0.449,
+      "candidate": 926,
+      "reference": 170.5
+    },
+    "-3_11:1010": {
+      "name": "",
+      "model": 170.5,
+      "result": "unresolved"
+    },
+    "-3_3:622": {
+      "name": "",
+      "model": 163.25,
+      "result": "ambiguous",
+      "overlap": 0.112,
+      "candidate": 2493,
+      "reference": 163.1
+    },
+    "-4_3:513": {
+      "name": "",
+      "model": 213.75,
+      "result": "consistent",
+      "overlap": 0.939,
+      "candidate": 2623,
+      "reference": 213.6
+    },
+    "-5_1:713": {
+      "name": "",
+      "model": 257.25,
+      "result": "consistent",
+      "overlap": 0.768,
+      "candidate": 2223,
+      "reference": 257.3
+    },
+    "-5_2:108": {
+      "name": "",
+      "model": 155.0,
+      "result": "ambiguous",
+      "overlap": 0.067,
+      "candidate": 2601,
+      "reference": 155.0
+    },
+    "-5_2:1541": {
+      "name": "",
+      "model": 160.75,
+      "result": "ambiguous",
+      "overlap": 0.546,
+      "candidate": 2211,
+      "reference": 160.7
+    },
+    "-5_2:1876": {
+      "name": "",
+      "model": 170.0,
+      "result": "consistent",
+      "overlap": 0.918,
+      "candidate": 2226,
+      "reference": 169.9
+    },
+    "-5_3:734": {
+      "name": "",
+      "model": 204.25,
+      "result": "consistent",
+      "overlap": 0.94,
+      "candidate": 2571,
+      "reference": 204.2
+    },
+    "-6_1:747": {
+      "name": "",
+      "model": 192.75,
+      "result": "consistent",
+      "overlap": 0.927,
+      "candidate": 916,
+      "reference": 192.8
+    },
+    "-8_-3:28": {
+      "name": "",
+      "model": 150.0,
+      "result": "consistent",
+      "overlap": 0.981,
+      "candidate": 564,
+      "reference": 149.9
+    },
+    "-8_-4:11": {
+      "name": "Eau du Soleil",
+      "model": 230.25,
+      "result": "ambiguous",
+      "overlap": 0.29,
+      "candidate": 544,
+      "reference": 230.2
+    },
+    "-8_-4:16": {
+      "name": "Lago",
+      "model": 166.25,
+      "result": "consistent",
+      "overlap": 0.767,
+      "candidate": 15739,
+      "reference": 166.3
+    },
+    "-8_-4:17": {
+      "name": "",
+      "model": 182.75,
+      "result": "ambiguous",
+      "overlap": 0.591,
+      "candidate": 35898,
+      "reference": 182.8
+    },
+    "-8_-4:24": {
+      "name": "",
+      "model": 166.0,
+      "result": "unresolved"
+    },
+    "-9_-4:547": {
+      "name": "",
+      "model": 153.0,
+      "result": "ambiguous",
+      "overlap": 0.207,
+      "candidate": 15697,
+      "reference": 152.8
+    },
+    "-9_-4:548": {
+      "name": "",
+      "model": 159.25,
+      "result": "consistent",
+      "overlap": 0.862,
+      "candidate": 542,
+      "reference": 154.8
+    },
+    "-9_-4:550": {
+      "name": "",
+      "model": 152.75,
+      "result": "consistent",
+      "overlap": 0.814,
+      "candidate": 562,
+      "reference": 147.8
+    },
+    "0_-1:0": {
+      "name": "",
+      "model": 231.0,
+      "result": "unresolved"
+    },
+    "0_-1:6": {
+      "name": "Union Station",
+      "model": 32.5,
+      "result": "unresolved"
+    },
+    "0_-1:18": {
+      "name": "Toronto Dominion Bank Tower",
+      "model": 222.75,
+      "result": "consistent",
+      "overlap": 0.925,
+      "candidate": 2607,
+      "reference": 222.8
+    },
+    "0_-1:21": {
+      "name": "TD North Tower",
+      "model": 183.0,
+      "result": "consistent",
+      "overlap": 0.925,
+      "candidate": 2618,
+      "reference": 182.9
+    },
+    "0_-1:22": {
+      "name": "First Canadian Place",
+      "model": 292.0,
+      "result": "ambiguous",
+      "overlap": 0.0,
+      "candidate": 2620,
+      "reference": 287.4
+    },
+    "0_-1:24": {
+      "name": "",
+      "model": 287.5,
+      "result": "ambiguous",
+      "overlap": 0.642,
+      "candidate": 2620,
+      "reference": 287.4
+    },
+    "0_-1:29": {
+      "name": "Commerce Court West",
+      "model": 239.0,
+      "result": "consistent",
+      "overlap": 0.904,
+      "candidate": 2566,
+      "reference": 238.9
+    },
+    "0_-1:36": {
+      "name": "Royal Bank Plaza South Tower",
+      "model": 180.0,
+      "result": "consistent",
+      "overlap": 0.888,
+      "candidate": 2608,
+      "reference": 175.2
+    },
+    "0_-1:40": {
+      "name": "TD South Tower",
+      "model": 153.75,
+      "result": "consistent",
+      "overlap": 0.922,
+      "candidate": 2609,
+      "reference": 149.0
+    },
+    "0_-1:45": {
+      "name": "",
+      "model": 241.25,
+      "result": "ambiguous",
+      "overlap": 0.611,
+      "candidate": 2942,
+      "reference": 34.3
+    },
+    "0_-1:47": {
+      "name": "TD Canada Trust Tower",
+      "model": 263.0,
+      "result": "unresolved"
+    },
+    "0_-1:48": {
+      "name": "Brookfield Place",
+      "model": 212.0,
+      "result": "ambiguous",
+      "overlap": 0.1,
+      "candidate": 2971,
+      "reference": 26.1
+    },
+    "0_-1:55": {
+      "name": "Meridian Hall",
+      "model": 205.0,
+      "result": "ambiguous",
+      "overlap": 0.117,
+      "candidate": 2600,
+      "reference": 205.0
+    },
+    "0_-1:57": {
+      "name": "L Tower",
+      "model": 202.0,
+      "result": "ambiguous",
+      "overlap": 0.001,
+      "candidate": 2600,
+      "reference": 205.0
+    },
+    "0_-1:102": {
+      "name": "88 Scott",
+      "model": 204.0,
+      "result": "ambiguous",
+      "overlap": 0.554,
+      "candidate": 2570,
+      "reference": 197.3
+    },
+    "0_-1:111": {
+      "name": "Brookfield Place",
+      "model": 195.75,
+      "result": "ambiguous",
+      "overlap": 0.394,
+      "candidate": 2606,
+      "reference": 195.9
+    },
+    "0_-1:116": {
+      "name": "1 King West",
+      "model": 164.5,
+      "result": "ambiguous",
+      "overlap": 0.086,
+      "candidate": 2574,
+      "reference": 176.0
+    },
+    "0_-1:120": {
+      "name": "1 King West",
+      "model": 176.0,
+      "result": "consistent",
+      "overlap": 0.666,
+      "candidate": 2574,
+      "reference": 176.0
+    },
+    "0_-1:229": {
+      "name": "",
+      "model": 154.75,
+      "result": "ambiguous",
+      "overlap": 0.372,
+      "candidate": 2572,
+      "reference": 154.8
+    },
+    "0_-1:250": {
+      "name": "Bay Adelaide Centre West Tower",
+      "model": 218.0,
+      "result": "consistent",
+      "overlap": 0.945,
+      "candidate": 2564,
+      "reference": 214.5
+    },
+    "0_-1:251": {
+      "name": "Bay Adelaide Centre East Tower",
+      "model": 196.0,
+      "result": "ambiguous",
+      "overlap": 0.592,
+      "candidate": 2569,
+      "reference": 185.8
+    },
+    "0_-1:257": {
+      "name": "Scotia Plaza",
+      "model": 281.25,
+      "result": "ambiguous",
+      "overlap": 0.816,
+      "candidate": 2568,
+      "reference": 274.5
+    },
+    "0_-1:260": {
+      "name": "The St. Regis",
+      "model": 281.5,
+      "result": "consistent",
+      "overlap": 0.912,
+      "candidate": 2565,
+      "reference": 281.5
+    },
+    "0_-1:268": {
+      "name": "INDX",
+      "model": 179.0,
+      "result": "consistent",
+      "overlap": 0.772,
+      "candidate": 2619,
+      "reference": 178.2
+    },
+    "0_-1:282": {
+      "name": "EY Tower",
+      "model": 188.0,
+      "result": "consistent",
+      "overlap": 0.749,
+      "candidate": 2621,
+      "reference": 188.0
+    },
+    "0_-1:323": {
+      "name": "",
+      "model": 241.25,
+      "result": "unresolved"
+    },
+    "0_-1:324": {
+      "name": "",
+      "model": 287.5,
+      "result": "unresolved"
+    },
+    "0_-2:5": {
+      "name": "Prestige at Pinnacle One Yonge",
+      "model": 350.0,
+      "result": "ambiguous",
+      "overlap": 0.537,
+      "candidate": 3157,
+      "reference": 350.0
+    },
+    "0_-2:15": {
+      "name": "Pinnacle Centre",
+      "model": 173.25,
+      "result": "ambiguous",
+      "overlap": 0.259,
+      "candidate": 2599,
+      "reference": 173.3
+    },
+    "0_-2:16": {
+      "name": "Success Tower",
+      "model": 157.5,
+      "result": "unresolved"
+    },
+    "0_-2:18": {
+      "name": "33 Bay Street",
+      "model": 164.5,
+      "result": "unresolved"
+    },
+    "0_-2:35": {
+      "name": "",
+      "model": 246.0,
+      "result": "ambiguous",
+      "overlap": 0.635,
+      "candidate": 2604,
+      "reference": 237.8
+    },
+    "0_-2:36": {
+      "name": "Scotiabank Arena",
+      "model": 186.25,
+      "result": "consistent",
+      "overlap": 0.759,
+      "candidate": 2610,
+      "reference": 186.3
+    },
+    "0_-2:44": {
+      "name": "Southcore Financial Centre",
+      "model": 160.0,
+      "result": "unresolved"
+    },
+    "0_-2:52": {
+      "name": "Ten York",
+      "model": 224.0,
+      "result": "consistent",
+      "overlap": 0.87,
+      "candidate": 2611,
+      "reference": 224.0
+    },
+    "0_-2:53": {
+      "name": "Ïce Condominums at York Centre",
+      "model": 234.0,
+      "result": "ambiguous",
+      "overlap": 0.514,
+      "candidate": 2614,
+      "reference": 235.5
+    },
+    "0_-2:54": {
+      "name": "",
+      "model": 235.5,
+      "result": "ambiguous",
+      "overlap": 0.295,
+      "candidate": 2614,
+      "reference": 235.5
+    },
+    "0_-2:55": {
+      "name": "16 York",
+      "model": 155.0,
+      "result": "unresolved"
+    },
+    "0_-2:56": {
+      "name": "Maple Leaf Square",
+      "model": 186.0,
+      "result": "unresolved"
+    },
+    "0_-2:59": {
+      "name": "",
+      "model": 233.5,
+      "result": "consistent",
+      "overlap": 0.882,
+      "candidate": 2605,
+      "reference": 233.3
+    },
+    "0_-2:91": {
+      "name": "",
+      "model": 173.25,
+      "result": "unresolved"
+    },
+    "0_0:9": {
+      "name": "Massey Tower",
+      "model": 207.0,
+      "result": "unresolved"
+    },
+    "0_0:66": {
+      "name": "CF Toronto Eaton Centre",
+      "model": 151.0,
+      "result": "ambiguous",
+      "overlap": 0.589,
+      "candidate": 2563,
+      "reference": 150.6
+    },
+    "0_0:104": {
+      "name": "88 Queen South",
+      "model": 166.5,
+      "result": "ambiguous",
+      "overlap": 0.146,
+      "candidate": 105,
+      "reference": 166.7
+    },
+    "0_0:156": {
+      "name": "",
+      "model": 160.25,
+      "result": "consistent",
+      "overlap": 0.7,
+      "candidate": 4238344,
+      "reference": 160.3
+    },
+    "0_0:157": {
+      "name": "",
+      "model": 160.25,
+      "result": "ambiguous",
+      "overlap": 0.634,
+      "candidate": 4238338,
+      "reference": 160.3
+    },
+    "0_0:158": {
+      "name": "",
+      "model": 160.25,
+      "result": "ambiguous",
+      "overlap": 0.582,
+      "candidate": 4238343,
+      "reference": 160.3
+    },
+    "0_0:162": {
+      "name": "Dundas Square Gardens",
+      "model": 156.0,
+      "result": "consistent",
+      "overlap": 0.803,
+      "candidate": 2554,
+      "reference": 156.1
+    },
+    "0_0:163": {
+      "name": "Grid Condos",
+      "model": 161.25,
+      "result": "ambiguous",
+      "overlap": 0.613,
+      "candidate": 2555,
+      "reference": 159.4
+    },
+    "0_0:172": {
+      "name": "",
+      "model": 180.0,
+      "result": "review",
+      "overlap": 0.853,
+      "candidate": 5498,
+      "reference": 5.9
+    },
+    "0_0:183": {
+      "name": "Social at Church and Dundas",
+      "model": 173.25,
+      "result": "consistent",
+      "overlap": 0.884,
+      "candidate": 2558,
+      "reference": 173.2
+    },
+    "0_0:185": {
+      "name": "252 Church",
+      "model": 167.75,
+      "result": "ambiguous",
+      "overlap": 0.357,
+      "candidate": 687,
+      "reference": 165.2
+    },
+    "0_0:479": {
+      "name": "Aura",
+      "model": 272.0,
+      "result": "ambiguous",
+      "overlap": 0.393,
+      "candidate": 2505,
+      "reference": 271.4
+    },
+    "0_0:480": {
+      "name": "Aura",
+      "model": 272.0,
+      "result": "consistent",
+      "overlap": 0.845,
+      "candidate": 2505,
+      "reference": 271.4
+    },
+    "0_0:599": {
+      "name": "",
+      "model": 166.75,
+      "result": "unresolved"
+    },
+    "0_0:600": {
+      "name": "",
+      "model": 150.75,
+      "result": "unresolved"
+    },
+    "0_0:612": {
+      "name": "",
+      "model": 186.5,
+      "result": "unresolved"
+    },
+    "0_0:615": {
+      "name": "",
+      "model": 299.5,
+      "result": "unresolved"
+    },
+    "0_1:21": {
+      "name": "The Selby",
+      "model": 166.0,
+      "result": "consistent",
+      "overlap": 0.78,
+      "candidate": 2210,
+      "reference": 164.5
+    },
+    "0_1:68": {
+      "name": "",
+      "model": 153.0,
+      "result": "ambiguous",
+      "overlap": 0.545,
+      "candidate": 2196,
+      "reference": 128.7
+    },
+    "0_1:172": {
+      "name": "X2 Condos",
+      "model": 166.0,
+      "result": "unresolved"
+    },
+    "0_1:202": {
+      "name": "",
+      "model": 165.5,
+      "result": "consistent",
+      "overlap": 0.701,
+      "candidate": 764,
+      "reference": 165.6
+    },
+    "0_2:452": {
+      "name": "",
+      "model": 186.0,
+      "result": "consistent",
+      "overlap": 0.876,
+      "candidate": 2213,
+      "reference": 173.0
+    },
+    "1_-1:176": {
+      "name": "Monde Condominiums",
+      "model": 150.5,
+      "result": "consistent",
+      "overlap": 0.695,
+      "candidate": 2596,
+      "reference": 150.4
+    },
+    "1_-1:231": {
+      "name": "",
+      "model": 156.0,
+      "result": "unresolved"
+    },
+    "2_7:71": {
+      "name": "",
+      "model": 159.25,
+      "result": "unresolved"
+    },
+    "4_-1:1": {
+      "name": "",
+      "model": 213.5,
+      "result": "consistent",
+      "overlap": 0.801,
+      "candidate": 2602,
+      "reference": 213.4
+    },
+    "4_6:56": {
+      "name": "The Citadel",
+      "model": 220.5,
+      "result": "consistent",
+      "overlap": 0.846,
+      "candidate": 9244,
+      "reference": 220.5
+    },
+    "5_0:62": {
+      "name": "",
+      "model": 185.0,
+      "result": "consistent",
+      "overlap": 0.852,
+      "candidate": 2553,
+      "reference": 184.4
+    },
+    "6_8:563": {
+      "name": "",
+      "model": 153.5,
+      "result": "unresolved"
+    }
+  }
+}

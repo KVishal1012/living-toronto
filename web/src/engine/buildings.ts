@@ -1,3 +1,4 @@
+import { CITY } from '../../../shared/city.ts';
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
@@ -16,6 +17,10 @@ void main(){
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
   vec3 N=normalize(cross(dFdx(vP),dFdy(vP))); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N;
   int st=int(vA.x+.5); float r=floor(vA.y+.5)/255., H=floor(vA.z+.5); int tint=int(vA.w+.5); float r2=fract(r*7.31+.13), r3=fract(r*17.7+.41); float px=max(length(dFdx(vP)),length(dFdy(vP)));
+  // The height byte saturates at 255 m. Above that the roofline is unknown.
+  // Keep windows running and omit the generic roof beacon on those meshes.
+  bool capped=H>=255.;
+  if(capped) H=4096.;
   vec3 wall,roof; float fh=3.3, ww=2.6, wf=.46, wfh=.5; float glass=0.;
   if(st==0){ wall=pick(vec3(.72,.69,.60),vec3(.62,.64,.60),vec3(.76,.72,.65),vec3(.50,.55,.57),r); wall=mix(wall,pick(vec3(.62,.47,.36),vec3(.66,.60,.42),vec3(.44,.50,.43),vec3(.80,.79,.75),r2),step(.55,r3)); roof=pick(vec3(.30,.28,.27),vec3(.37,.33,.30),vec3(.34,.35,.36),vec3(.42,.34,.29),r2); fh=2.9; ww=2.9; wf=.3; wfh=.42; }
   else if(st==1){ wall=pick(vec3(.43,.235,.18),vec3(.50,.295,.225),vec3(.39,.225,.18),vec3(.54,.37,.29),r); roof=pick(vec3(.34,.32,.31),vec3(.46,.44,.42),vec3(.28,.27,.27),vec3(.52,.50,.47),r2); fh=3.2; ww=2.3; wf=.38; wfh=.52; }
@@ -67,6 +72,38 @@ void main(){
   if(tint==5&&up<=.32) alb=mix(alb,vec3(.09,.23,.16),.85);
   if(tint==6){ alb=vec3(.92,.92,.94); emit=mix(vec3(1.,.96,.92),vec3(1.,.12,.08),smoothstep(.22,.3,abs(vH/max(H,1.)-.55)))*uLamps*1.4; }
   if(st==8){ ao=.95; if(up>.93){ alb=mix(alb,vec3(.235,.235,.24),.72); emit+=vec3(1.,.72,.42)*uLamps*.12*(.6+.8*noise(vP.xz*.02)); } else emit+=vec3(1.,.8,.55)*uLamps*(tint==9?.09:.03); }
+  // Toronto's baked tower uses white structure, blue glass and a separate mast.
+  // Use the high-precision relative height, independent of local terrain.
+  ${CITY.id === 'toronto' ? `
+  // Landmark treatments use the baked facade seed plus a local spatial guard.
+  if(abs(vA.y-124.)<.5 && distance(vW.xz,vec2(-486.,1284.))<140. && up>.32 && vH>30.){
+    vec2 roofUV=mat2(.95,.312,-.312,.95)*(vW.xz-vec2(-486.,1284.));
+    float ribs=1.-smoothstep(.4,1.2+px,abs(mod(roofUV.x+6.,12.)-6.));
+    float seam=1.-smoothstep(.6,2.+px,abs(abs(roofUV.y)-42.));
+    alb=vec3(.78,.81,.83)*(1.-.18*ribs-.32*seam);
+    emit=vec3(.16,.22,.32)*uLamps*(1.-.24*ribs-.55*seam);
+    spec=.22;
+  }
+  if(abs(vA.y-47.)<.5 && distance(vW.xz,vec2(-60.,-41.))<106. && up<.32 && vH>24.){
+    float fin=1.-smoothstep(.25,.65+px,abs(mod(vH,3.8)-1.9));
+    alb=mix(alb,vec3(.76,.72,.62),fin*.65);
+    emit+=vec3(.85,.65,.33)*uLamps*.16*fin;
+  }
+  if(abs(vA.y-137.)<.5 && distance(vW.xz,vec2(228.,943.))<221. && up<.32){
+    float bay=abs(mod(dot(vW.xz,vec2(.95,.312)),6.)-3.);
+    float col=smoothstep(1.7,2.5,bay);
+    alb=mix(alb,vec3(.73,.62,.47),col*.8);
+    emit+=vec3(.9,.56,.24)*uLamps*(.06+.15*col);
+  }
+  if(capped && distance(vW.xz,vec2(-311.16,1181.50))<29. && (tint==9||tint==2||tint==6)){
+    float ring=1.-smoothstep(1.,3.,min(abs(vH-342.5),abs(vH-358.5)));
+    float pod=1.-smoothstep(1.,2.5,abs(vH-448.5));
+    vec3 light=vec3(.12,.34,.84)*(.17+.26*smoothstep(50.,335.,vH));
+    if(tint==2) light=vec3(.95,.65,.32)*.62;
+    if(vH>373.) light=vec3(.62,.73,1.)*.42;
+    if(vH>506.) light=vec3(1.,.08,.035)*1.3;
+    emit=(light+vec3(.72,.87,1.)*(ring+pod))*uLamps*(1.-uPlain);
+  }` : ''}
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   vec3 c=lit(alb,N,vW,ao);
@@ -74,7 +111,7 @@ void main(){
     c=mix(c,s*(.75+.25*r3),spec*fr*(st==5?.95:.6)); c+=uSunCol*pow(max(dot(R,uSunDir),0.),90.)*spec*.55*(1.-uCloud); }
   c+=emit*1.15;
   ${'' /* aviation beacons on the tallest roofs */}
-  if(H>120.&&vH>H-3.5&&up<.5) c+=vec3(1.,.05,.02)*uLamps*.22*(.35+.65*smoothstep(-.2,.8,sin(uTime*1.6+r*20.)));
+  if(!capped&&H>120.&&vH>H-1.3&&up<.5) c+=vec3(1.,.05,.02)*uLamps*.22*(.35+.65*smoothstep(-.2,.8,sin(uTime*1.6+r*20.)));
   if(uXray>.01){ c=mix(c,c*.28+vec3(.012,.018,.026),uXray); }
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;

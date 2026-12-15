@@ -4,6 +4,12 @@ import { CITY } from '../../../../shared/city.ts';
 import { gtfsRoutes, vehiclePositions, type GtfsRoute } from '../../../../server/src/adapters/transit/_gtfs.ts';
 import { kindOf } from '../../../../server/src/adapters/transit/gtfs-rt.ts';
 
+// A successful fetch can contain an old fix. Do not renew its life on each poll.
+export function ttcExpiry(t: number, now: number) {
+  if (!Number.isFinite(t) || t > now + 60_000 || t <= now - 120_000) return null;
+  return Math.min(t + 120_000, now + 90_000);
+}
+
 const TTC = CITY.transit?.find((t) => t.id === 'ttc');
 const VEHICLES_URL = TTC?.vehicles ?? 'https://bustime.ttc.ca/gtfsrt/vehicles';
 const GTFS_URL =
@@ -20,7 +26,7 @@ export default defineAdapter({
   intervalMs: 15e3,
   staleAfterMs: 120e3,
   async poll(ctx) {
-    const d = vehiclePositions(await ctx.buffer(VEHICLES_URL, { timeoutMs: 15e3 })), now = Date.now();
+    const d = vehiclePositions(await ctx.buffer(VEHICLES_URL, { timeoutMs: 15e3 }));
     let routes = ctx.cacheGet<Record<string, GtfsRoute>>('routes');
     if (!routes) {
       try {
@@ -33,11 +39,14 @@ export default defineAdapter({
       if (routes && Object.keys(routes).length > 0) ctx.cacheSet('routes-stale', routes, 7 * 864e5);
     }
 
+    const now = Date.now();
     const out: Entity[] = [];
     for (const v of d.vehicles) {
       if (!v.id || !inBounds(v.lat, v.lon, 0.05)) continue;
-      const t = v.t ?? d.t ?? now;
-      if (now - t > 10 * 60e3) continue;
+      const t = v.t ?? d.t;
+      if (!t) continue;
+      const expires = ttcExpiry(t, now);
+      if (!expires) continue;
       const r = v.route ? routes?.[v.route] : undefined;
       const kind = kindOf(r?.type);
       const rail = kind !== 'bus';
@@ -54,7 +63,7 @@ export default defineAdapter({
         heading: v.bearing,
         speed: v.speed,
         t,
-        expires: now + 90e3,
+        expires,
         props: {
           route: rail ? v.route : short || v.route,
           routeName: name || undefined,

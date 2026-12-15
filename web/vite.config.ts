@@ -1,3 +1,4 @@
+import { heightAudit, installedLayers } from '../server/src/core/layers.ts';
 import { defineConfig, type Plugin } from 'vite';
 import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
@@ -14,15 +15,19 @@ const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.png': 'image/png'
 /** The city in use (CITY, boston when unset): its facts inlined for the browser, its words in the page, its own static files served and shipped. */
 const city: Plugin = {
   name: 'city',
-  config: () => ({ define: { __CITY__: JSON.stringify(CITY) } }),
-  transformIndexHtml(html) {
+  config: () => ({ define: { __HEIGHT_AUDIT__: heightAudit(cityDir), __CITY__: JSON.stringify(CITY) } }),
+  transformIndexHtml(html, ctx) {
+    if (ctx.server) html = html.replace('__MOUNTED_LAYERS__', installedLayers(tiles));
     const boot = existsSync(join(cityDir, 'boot.svg')) ? readFileSync(join(cityDir, 'boot.svg'), 'utf8').trim() : BOOT;
     // what search engines and link previews read: the site and who made it, as schema.org data (%PUBLIC_URL% is filled in by the server)
     const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: CITY.title, description: CITY.description, url: '%PUBLIC_URL%/', ...(CITY.by ? { author: { '@type': 'Person', name: CITY.by.name, ...(CITY.by.url ? { url: CITY.by.url } : {}) } } : {}), ...(CITY.credit !== false ? { isPartOf: { '@type': 'WebSite', name: ENGINE.world[0], url: ENGINE.world[1] } } : {}) }).replace(/</g, '\\u003c');
     // the same credit About gives, for a reader without scripts
     const link = (t: string, u?: string) => (u ? `<a href="${esc(u)}">${esc(t)}</a>` : esc(t)), on = CITY.credit !== false;
     const by = [CITY.by ? `By ${link(CITY.by.name, CITY.by.url)}.` : '', on && CITY.repo !== ENGINE.repo ? `Built on ${link(ENGINE.title, ENGINE.repo)}.` : '', on ? `Part of ${link(...ENGINE.world)}.` : ''].filter(Boolean).join(' ');
-    return html.replaceAll('%CITY_TITLE%', esc(CITY.title)).replaceAll('%CITY_NAME%', esc(CITY.name)).replaceAll('%CITY_REGION%', esc(CITY.region)).replaceAll('%CITY_DESC%', esc(CITY.description)).replaceAll('%CITY_PICTURE%', esc(CITY.text?.picture ?? CITY.title)).replaceAll('%CITY_LD%', () => ld).replaceAll('%CITY_BY%', () => (by ? `<p>${by}</p>` : '')).replaceAll('%CITY_BOOT%', boot);
+    const media = (file: string) => existsSync(join(cityStatic, 'media', file));
+    const poster = media('poster.jpg') ? '<img src="/media/poster.jpg" alt="%CITY_TITLE%">' : boot;
+    if (!media('social.jpg')) html = html.replace(/<meta (?:property="og|name="twitter):image[^>]*>/g, '').replace('summary_large_image', 'summary');
+    return html.replace('%CITY_POSTER%', poster).replace('%CITY_FILM%', String(media('preview.mp4'))).replaceAll('%CITY_TITLE%', esc(CITY.title)).replaceAll('%CITY_NAME%', esc(CITY.name)).replaceAll('%CITY_REGION%', esc(CITY.region)).replaceAll('%CITY_DESC%', esc(CITY.description)).replaceAll('%CITY_PICTURE%', esc(CITY.text?.picture ?? CITY.title)).replaceAll('%CITY_LD%', () => ld).replaceAll('%CITY_BY%', () => (by ? `<p>${by}</p>` : '')).replaceAll('%CITY_BOOT%', boot);
   },
   configureServer(s) {
     // the baked tiles, kept gzipped on disk

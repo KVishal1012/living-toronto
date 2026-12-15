@@ -36,11 +36,14 @@
     }
   ],
   "view": {
-    "open": { "x": -50, "z": 800, "dist": 4400, "az": 338, "tilt": 24 },
-    "openPhone": { "x": -50, "z": 800, "dist": 5800, "az": 338, "tilt": 27 }
+    "open": { "x": -40, "z": 675, "dist": 3820, "az": 349, "tilt": 19 },
+    "openPhone": { "x": -185, "z": 870, "dist": 4850, "az": 354, "tilt": 24 }
   },
   "places": [
-    ["CN Tower & Downtown", { "x": -315, "z": 1178, "dist": 3200, "az": 335, "tilt": 26 }],
+    ["CN Tower & Downtown", { "x": -280, "z": 730, "dist": 2900, "az": 352, "tilt": 26 }],
+    ["Rogers Centre", { "x": -487, "z": 1275, "dist": 1330, "az": 43, "tilt": 42 }],
+    ["Union Station", { "x": 228, "z": 925, "dist": 1450, "az": 164, "tilt": 54 }],
+    ["Toronto City Hall", { "x": -61, "z": -25, "dist": 1150, "az": 344, "tilt": 37 }],
     ["Whole city", { "x": -1500, "z": -500, "dist": 48000, "az": 0, "tilt": 50 }],
     ["Financial District", { "x": 177, "z": 522, "dist": 2600, "az": 330, "tilt": 34 }],
     ["Toronto Harbour & Islands", { "x": 419, "z": 3466, "dist": 5400, "az": 345, "tilt": 24 }],
@@ -67,7 +70,7 @@
   },
   "text": {
     "bikeshare": "Bike Share Toronto",
-    "layers": { "bikes": "Bike Share Toronto docks" },
+    "layers": { "rail": "TTC streetcars & rail", "bus": "TTC buses", "bikes": "Bike Share Toronto docks" },
     "picture": "Downtown Toronto, CN Tower and Toronto Harbour as a 3D miniature",
     "searchHint": "Try “CN Tower”, “501”, “Pearson”, “Bike Share” or “Lake Ontario”.",
     "more": [
