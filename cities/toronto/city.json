@@ -86,7 +86,7 @@
       ", © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
       " and Overture Maps Foundation. Transit, traffic cameras & road restrictions: ", ["City of Toronto Open Data", "https://open.toronto.ca/"],
       " and ", ["TTC", "https://www.ttc.ca/"],
-      ". Bike Share: ", ["Bike Share Toronto", "https://bikesharetoronto.com/"],
+      ". Regional schedules: ", ["Metrolinx", "https://www.metrolinx.com/en/about-us/open-data"], ". Bike Share: ", ["Bike Share Toronto", "https://bikesharetoronto.com/"],
       ". Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). ",
       "Weather & water: ", ["Environment and Climate Change Canada", "https://api.weather.gc.ca/"],
       ", ", ["Fisheries and Oceans Canada (CHS IWLS)", "https://api-iwls.dfo-mpo.gc.ca/"],

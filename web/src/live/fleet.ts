@@ -1,3 +1,5 @@
+import { CITY } from '../../../shared/city.ts';
+import type { Transport } from './toronto.ts';
 import * as THREE from 'three';
 import { MOVING, type Entity, type EntityKind } from '../../../shared/model.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
@@ -35,29 +37,69 @@ export class Fleet {
     this.trailMesh = new THREE.LineSegments(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U }, vertexShader: 'attribute vec4 col; varying vec4 vC; void main(){ vC=col; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; uniform float uLamps; varying vec4 vC; void main(){ gl_FragColor=vec4(vC.rgb*(1.+uLamps*.8),vC.a); }' })); this.trailMesh.frustumCulled = false; this.trailMesh.renderOrder = 44; this.group.add(this.trailMesh);
     const wg = new THREE.PlaneGeometry(1, 1); wg.rotateX(-Math.PI / 2); wg.translate(0, 0, 0.5); this.wake = new THREE.InstancedMesh(wg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U }, vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU=vec2(position.x*2.,position.z); vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z-=.0002*gl_Position.w; }', fragmentShader: COMMON_FRAG + 'varying vec2 vU; varying vec3 vW; void main(){ float x=abs(vU.x),t=vU.y; float arm=exp(-pow((x-.12-t*.8)/(.05+t*.12),2.))*(1.-t); float core=exp(-pow(x/(.16+t*.2),2.))*exp(-t*3.); float n=.45+.8*noise(vW.xz*.05); float a=(arm*.5+core*.65)*n*smoothstep(0.,.03,t); gl_FragColor=vec4(vec3(.85,.9,.92)*(uSunCol*.28+uSkyCol*.9+uLamps*.02),a*.62); }' }), 128); this.wake.frustumCulled = false; this.wake.renderOrder = 6; this.group.add(this.wake); en.scene.add(this.lines);
   }
+  transport?: Transport;
   async load() {
     const d = await (await fetch('/city/shapes.json?v=' + this.en.city.version)).json();
     for (const [id, r] of Object.entries<any>(d.rail)) this.rail[id] = { ...r, lines: r.lines.map((l: number[]) => new Path(Float32Array.from(l))) };
     for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[]) => { const n = (l.length - 1) / 3, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = l[1 + i * 3]; p[i * 4 + 1] = l[2 + i * 3]; p[i * 4 + 2] = l[3 + i * 3]; } return new Path(p, l[0]); });
-    this.buildLines(); for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);
+    this.buildLines();
+    if (CITY.id === 'toronto') {
+      const response = await fetch('/transport.json?v=' + this.en.city.version);
+      if (response.ok) {
+        const data: Transport = await response.json();
+        this.transport = data;
+        for (const [id, route] of Object.entries(data.regional)) {
+          const lines = route.paths.map(path => {
+            const p: number[] = [];
+            for (let i = 0; i < path.length; i += 2) {
+              const x = path[i], z = path[i + 1];
+              p.push(x, z, this.en.city.height(x, z), 0);
+            }
+            return new Path(Float32Array.from(p));
+          });
+          this.rail[id] = { name: route.name, color: route.color, type: 'commuter', lines };
+        }
+      }
+    }
+    for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);
   }
   /** Route ribbons: quiet on the surface, dashed and x-rayed where they run underground. */
   highlighted = '';
   private focusLines = new THREE.Group();
+  private pins = new THREE.Group();
+  route(id: string): RailRoute | undefined {
+    return this.rail[id] ?? (this.bus[id] ? { color: '#e73742', name: this.transport?.routes[id] ?? id, type: 'bus', lines: this.bus[id] } : undefined);
+  }
+  markStops(stations: number[][], entrances: number[][], incidents: number[][]) {
+    for (const dot of [...this.pins.children] as THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>[]) {
+      dot.geometry.dispose(); dot.material.dispose(); this.pins.remove(dot);
+    }
+    const add = (pts: number[][], color: number, size: number, order: number) => {
+      if (!pts.length) return;
+      const pos = pts.flatMap(([x,z]) => [x, this.en.city.height(x,z) + 3, z]);
+      const geom = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const dots = new THREE.Points(geom, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false }));
+      dots.renderOrder = order; this.pins.add(dots);
+    };
+    add(stations, 0x171d28, 10, 45); add(stations, 0xffffff, 6, 46);
+    add(entrances, 0x35eadb, 7, 47); add(incidents, 0xff6748, 14, 48); add(incidents, 0x33180c, 6, 49);
+    if (!this.pins.parent) this.en.scene.add(this.pins);
+  }
   highlightRoute(id: string) {
     for (const m of [...this.focusLines.children] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
       m.geometry.dispose();
       m.material.dispose();
       this.focusLines.remove(m);
     }
-    this.highlighted = this.rail[id] ? id : '';
+    this.markStops([], [], []);
+    this.highlighted = this.route(id) ? id : '';
     if (!this.highlighted) return;
     this.buildLines(id);
     this.en.scene.add(this.focusLines);
   }
   private buildLines(focus = '') {
     const P: number[] = [], C: number[] = [], A: number[] = [], Pu: number[] = [], Cu: number[] = [], Au: number[] = []; const W = focus ? 2.4 : 1;
-    for (const r of focus ? [this.rail[focus]] : Object.values(this.rail)) { const k = new THREE.Color(r.color), sv = r.type === 'ferry'; for (const l of r.lines) { const p = l.p; for (let i = 0; i < l.n - 1; i++) { const a = i * 4, b = a + 4, dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, u = p[a + 3] === 1 || p[b + 3] === 1, O = u ? Pu : P, K = u ? Cu : C, Q = u ? Au : A; const q = (e: number, sd: number, s: number) => { O.push(p[e], p[e + 2] + (sv ? 0.8 : 1.2), p[e + 1]); K.push(k.r, k.g, k.b); Q.push(nx * sd * W, nz * sd * W, s, sv ? 1 : r.type === 'commuter' ? 2 : r.type === 'silverline' ? 3 : 0); }; q(a, 1, l.s[i]); q(a, -1, l.s[i]); q(b, 1, l.s[i + 1]); q(b, 1, l.s[i + 1]); q(a, -1, l.s[i]); q(b, -1, l.s[i + 1]); } } }
+    for (const r of focus ? [this.route(focus)!] : Object.values(this.rail)) { const k = new THREE.Color(r.color), sv = r.type === 'ferry'; for (const l of r.lines) { const p = l.p; for (let i = 0; i < l.n - 1; i++) { const a = i * 4, b = a + 4, dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, u = p[a + 3] === 1 || p[b + 3] === 1, O = u ? Pu : P, K = u ? Cu : C, Q = u ? Au : A; const q = (e: number, sd: number, s: number) => { O.push(p[e], (p[e + 2] === -1 ? this.en.city.height(p[e],p[e+1]) : p[e + 2]) + (sv ? 0.8 : 1.2), p[e + 1]); K.push(k.r, k.g, k.b); Q.push(nx * sd * W, nz * sd * W, s, sv ? 1 : r.type === 'commuter' ? 2 : r.type === 'silverline' ? 3 : 0); }; q(a, 1, l.s[i]); q(a, -1, l.s[i]); q(b, 1, l.s[i + 1]); q(b, 1, l.s[i + 1]); q(a, -1, l.s[i]); q(b, -1, l.s[i + 1]); } } }
     const mk = (p: number[], c: number[], a: number[], under: boolean) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('ex', new THREE.Float32BufferAttribute(a, 4)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: !under && !focus, uniforms: { ...U, uMpp: { value: 1 }, uUnder: { value: focus ? 2 : under ? 1 : 0 } }, vertexShader: 'attribute vec3 col; attribute vec4 ex; uniform float uMpp; varying vec3 vC; varying float vS,vK; void main(){ float w=max(ex.w==1.?1.:1.6,uMpp*(ex.w==1.?.5:ex.w==2.?.9:ex.w==3.?.8:1.25)); vC=col; vS=ex.z; vK=ex.w; vec3 p=position; p.xz+=ex.xy*w; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position.z-=.0007*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uMpp,uUnder,uLamps,uXray; varying vec3 vC; varying float vS,vK; void main(){ float a=smoothstep(.35,2.6,uMpp)*.55; if(uUnder>1.5) a=.94; else if(uUnder>.5){ float d=step(.45,fract(vS/(uMpp*9.))); a=mix(a*.30*mix(.12,1.,d),.95,uXray); } else a=max(a,uXray*.9); if(vK==1.){ float d=step(.5,fract(vS/(uMpp*10.))); a*=.1*d*(1.-.6*uLamps); } if(vK==2.) a*=.75; vec3 col=vK==1.?mix(vC,vec3(.72,.86,.92),.55):vC; gl_FragColor=vec4(col*(1.+uLamps*(vK==1.?-.5:.12)+uXray*.6),a); }' })); m.frustumCulled = false; m.renderOrder = focus ? 42 : under ? 38 : 20; (focus ? this.focusLines : this.lines).add(m); };
     mk(P, C, A, false); mk(Pu, Cu, Au, true);
   }
@@ -99,6 +141,7 @@ export class Fleet {
       } else if (t.path) {
         t.s = t.s0 + (t.s1 - t.s0) * k; t.path.at(t.s, o); t.x = o.x; t.z = o.z; t.y = o.y === -1 ? city.height(o.x, o.z) + 0.25 : t.kind === 'ferry' ? tide : o.y; t.u = o.u; let hd = Math.atan2(o.tx * t.sgn, -o.tz * t.sgn) * 57.2958; const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 7));
       } else { t.x = t.x0 + (t.x1 - t.x0) * k; t.z = t.z0 + (t.z1 - t.z0) * k; t.u = 0; t.y = t.kind === 'ferry' ? tide : Math.max(city.height(t.x, t.z), 0) + 0.25; const mv = Math.hypot(t.x1 - t.x0, t.z1 - t.z0); const hd = mv > 8 ? Math.atan2(t.x1 - t.x0, -(t.z1 - t.z0)) * 57.2958 : (t.e.heading ?? t.hd); const dh = ((((hd - t.hd) % 360) + 540) % 360) - 180; t.hd += dh * (1 - Math.exp(-dt * 3)); }
+      if (this.highlighted && t.e.source === 'transit-ttc' && String(t.e.props.route) !== this.highlighted && t.e.id !== this.selected) continue;
       if (!this.show(t)) continue; t.fade = Math.min(1, t.fade + dt * 1.5); const sc = this.scaleOf(t, mpp), model = MODELS[t.model]; const air = t.kind === 'aircraft' || t.kind === 'helicopter';
       if (this.trails && (air || t.kind === 'ferry' || t.kind === 'vessel')) { const dtm = air ? 700 : 2500, cap = air ? 110 : 90; if (now - t.tt > dtm / Math.max(1, this.playback)) { t.tt = now; if (Math.hypot(px - t.x, pz - t.z) < 3000 && (t.tn === 0 || Math.hypot(t.trail[((t.ti + cap - 1) % cap) * 3] - t.x, t.trail[((t.ti + cap - 1) % cap) * 3 + 2] - t.z) > (air ? 18 : 5))) { if (!t.trail.length) t.trail = new Float32Array(cap * 3); t.trail.set([t.x, t.y + (air ? 2 * sc : 0.8), t.z], t.ti * 3); t.ti = (t.ti + 1) % cap; t.tn = Math.min(cap, t.tn + 1); } } const L = t.tn; if (L > 1 && (!t.e.props.onGround || !air)) { let lx = t.x, ly = t.y + (air ? 2 * sc : 0.8), lz = t.z; for (let i = 1; i <= L && tn < 39990; i++) { const j = ((t.ti - i + cap) % cap) * 3, a = (1 - i / (L + 1)) ** 1.5 * (t.e.id === this.selected ? 0.95 : 0.42) * t.fade; if (Math.hypot(lx - t.trail[j], lz - t.trail[j + 2]) < 2500) { tp.setXYZ(tn, lx, ly, lz); tp.setXYZ(tn + 1, t.trail[j], t.trail[j + 1], t.trail[j + 2]); tc.setXYZW(tn, 0.95, 0.95, 0.92, a); tc.setXYZW(tn + 1, 0.95, 0.95, 0.92, a * 0.95); tn += 2; } lx = t.trail[j]; ly = t.trail[j + 1]; lz = t.trail[j + 2]; } } }
       sph.center.set(t.x, t.y, t.z); sph.radius = model.len * sc * 6; if (!fr.intersectsSphere(sph)) continue; this.visible.push(t); const sel = t.e.id === this.selected ? 1 : t.e.id === this.hover ? 0.6 : 0, ghost = t.u === 1;

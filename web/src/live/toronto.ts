@@ -55,3 +55,21 @@ export function stadiumRoof(version: string, key: string, s: {
   // Leave an empty, unpickable slot where the duplicate bounding box was.
   if (key === 'b-1_-2' && s.info) s.info.fill(0, 118 * 7, 119 * 7);
 }
+
+export interface Transport {
+  routes: Record<string, string>;
+  regional: Record<string, { name: string; color: string; paths: number[][] }>;
+  stations: Record<string, { name: string; at: [number, number]; lines: string[]; entrances: [string, number, number][] }>;
+  sources: Record<string, { start: string; end: string; version: string }>;
+}
+
+export function islandFerry(label: string) {
+  // Only match named municipal vessels. A generic AIS passenger class also includes tours.
+  return /^(?:(?:mv|ms|ferry) )?(?:ongiara|sam mcbride|william inglis|thomas rennie)$/i.test(
+    label.replace(/[.\/]/g, '').trim().replace(/\s+/g, ' '));
+}
+
+export function historicalRoute(id: string, label: string, stored?: string) {
+  if (stored) return stored;
+  return id.startsWith('transit-ttc:') ? /^(?:Route )?(\d{1,3}[A-Z]?)\b/i.exec(label)?.[1] : undefined;
+}

@@ -53,3 +53,7 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 .ttc-routes .chips button[aria-pressed=true] { background: var(--acc); color: #191815 }
 .ttc-routes .ttc-notice { display: block; width: 100%; text-align: left; padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.45 }
 .ttc-routes .ttc-notice:hover, .ttc-routes .ttc-notice:focus-visible { color: var(--acc) }
+.ttc-routes { min-width: 0 }
+.ttc-routes select { font: inherit; width: 100%; display: block; background: #242730; color: #fff; padding: 9px 6px; border: 1px solid #85868b; border-radius: 7px; margin: 7px 0 }
+.ttc-routes summary { padding: 10px 0; cursor: pointer }
+.ttc-routes :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px }

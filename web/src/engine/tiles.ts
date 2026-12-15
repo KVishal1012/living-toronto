@@ -1,3 +1,4 @@
+import { landmarkTrim } from './toronto-detail.ts';
 import { stadiumRoof } from '../live/toronto.ts';
 import * as THREE from 'three';
 import { U } from './env.ts';
@@ -71,7 +72,7 @@ export class City {
   /** Is open sea on screen? Tested at a few points against the shore raster. */
   private seaInView(cam: THREE.PerspectiveCamera) {
     const d = this.shoreData; if (!d) return true; const [x0, z0, w, h, nw, nh] = this.shoreBox, v = new THREE.Vector2(), p = new THREE.Vector3();
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { this.ray.setFromCamera(v.set((i + 0.5) / 3 - 1, (j + 0.5) / 2 - 1), cam); const r = this.ray.ray; if (r.direction.y > -0.02) continue; p.copy(r.origin).addScaledVector(r.direction, -r.origin.y / r.direction.y); const u = Math.floor(((p.x - x0) / w) * nw), q = Math.floor(((p.z - z0) / h) * nh); if (u < 0 || q < 0 || u >= nw || q >= nh || d[q * nw + u] > 0) return true; }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { this.ray.setFromCamera(v.set((i + 0.5) / 3 - 1, (j + 0.5) / 2 - 1), cam); const r = this.ray.ray; if (r.direction.y > -0.02) continue; p.copy(r.origin).addScaledVector(r.direction, (U.uTide.value - r.origin.y) / r.direction.y); const u = Math.floor(((p.x - x0) / w) * nw), q = Math.floor(((p.z - z0) / h) * nh); if (u < 0 || q < 0 || u >= nw || q >= nh || d[q * nw + u] > 0) return true; }
     return false;
   }
   /** Scene objects for a loaded tile, hidden until chosen. */
@@ -83,10 +84,15 @@ export class City {
     };
     const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
     if (s.i && s.a) stadiumRoof(this.version, t.key, s as { a: Uint8Array; i: Uint16Array | Uint32Array; info?: Int16Array });
+    const trim = landmarkTrim(this.version,t.key,t.cx,t.cz);
+    if (trim) {
+      add(new THREE.Mesh(geom(trim.p, trim.a, trim.i, 940), this.mats.bld), 7, true);
+      t.bytes += trim.p.byteLength + trim.a.byteLength + trim.i.byteLength;
+    }
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
-      if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
+      if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - U.uTide.value - 2) < 6; }
       if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {

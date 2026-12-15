@@ -13,7 +13,7 @@ const LOL_EVERY = { keyless: 175e3, keyed: 90e3 };
 /** GPS height minus sea-level height here (geoid undulation, metres). Left out of city.json, heights can be a few tens of metres off. */
 const GEOID = AIRPORT?.geoidM ?? 0;
 
-const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, fiError: undefined as unknown };
+const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, lolError: undefined as unknown, fiError: undefined as unknown };
 const log = new RunwayLog();
 /** hex → last time adsb.fi (which carries owners and privacy flags) showed it may be published */
 const cleared = new Map<string, number>();
@@ -35,13 +35,20 @@ async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number;
   if (t >= st.lolAfter) {
     const key = ctx.secret('ADSB_LOL_API_KEY');
     st.lolAfter = t + (key ? LOL_EVERY.keyed : LOL_EVERY.keyless);
-    const d = await ctx.json<any>(LOL, { timeoutMs: 25e3, headers: key ? { 'x-api-key': key } : {} });
-    st.lolAt = Date.now();
-    return { list: d.ac ?? d.aircraft ?? [], now: ts(d.now) ?? t, via: 'adsb.lol' };
+    try {
+      const d = await ctx.json<any>(LOL, { timeoutMs: 25e3, headers: key ? { 'x-api-key': key } : {} });
+      st.lolAt = Date.now();
+      st.lolError = undefined;
+      return { list: d.ac ?? d.aircraft ?? [], now: ts(d.now) ?? t, via: 'adsb.lol' };
+    } catch (error) {
+      st.lolError = error;
+      if (error instanceof HttpError) st.lolAfter = Math.max(st.lolAfter, Date.now() + (error.retryAfterMs ?? 0));
+      throw error;
+    }
   }
   // Between budgeted fallback polls there is nothing new to say; past that, admit the outage.
   if (t - st.lolAt < 200e3) return undefined;
-  throw st.fiError ?? new Error('no aircraft provider available');
+  throw st.lolError ?? st.fiError ?? new Error('no aircraft provider available');
 }
 
 /** Aircraft around the city from community ADS-B receivers: adsb.fi, falling back to adsb.lol. */

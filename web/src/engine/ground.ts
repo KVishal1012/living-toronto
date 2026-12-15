@@ -49,7 +49,12 @@ void main(){
     else if(m==34){ alb=mix(alb,vec3(.8,.62,.15),band(d,0.,.18,aa)*.8*smoothstep(2.5,.5,px)); float el=step(.9,fract(vAlong/30.))*step(.93,ax); emit+=vec3(.15,.35,1.)*el*uLamps*3.; }
     if(m==39) alb=mix(vec3(.52,.36,.31),vec3(.45),.35);
   }
-  if(m==35){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
+  if(m==35 && uTide>70. && distance(vW.xz,vec2(228.,943.))<1500.){
+    float sleeper=1.-smoothstep(.10,.15+px,abs(fract(vAlong/.68)-.5)*.68);
+    float track=band(abs(vAcross*1.5),.72,.10,px*.5);
+    alb=mix(vec3(.31,.29,.26),vec3(.16,.13,.11),sleeper*(1.-smoothstep(.2,1.,px)));
+    alb=mix(alb,vec3(.74,.72,.68),track*(1.-smoothstep(.5,3.,px)));
+  } else if(m==35){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
   ${'' /* winter */}
   float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);

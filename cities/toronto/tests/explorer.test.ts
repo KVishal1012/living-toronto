@@ -57,3 +57,36 @@ describe.skipIf(!pinned)('Rogers Centre', () => {
     if (s.info) expect(s.info[118*7+5]).toBe(0);
   });
 });
+
+import { historicalRoute, islandFerry } from '../../../web/src/live/toronto.ts';
+import { landmarkTrim } from '../../../web/src/engine/toronto-detail.ts';
+import network from '../static/transport.json';
+
+it('recognizes named ferries and keeps TTC routes from old and new frames', () => {
+  expect(islandFerry('Mv Ongiara')).toBe(true);
+  expect(islandFerry('M.V. River Gambler')).toBe(false);
+  expect(historicalRoute('transit-ttc:22', '501 Queen')).toBe('501');
+  expect(historicalRoute('transit-ttc:22', '501 Queen', '504')).toBe('504');
+  expect(historicalRoute('other:22', '501')).toBeUndefined();
+});
+it('links subway entrances and regional alignments to local station positions', () => {
+  const stations = Object.values(network.stations);
+  expect(stations.some(s=>s.name==='Union' && s.entrances.length>0)).toBe(true);
+  for (const [id,r] of Object.entries(network.regional)) {
+    expect(stations.some(s=>(s.lines as string[]).includes(id))).toBe(true);
+    for (const p of r.paths) {
+      expect(p.length % 2).toBe(0);
+      expect(p.length).toBeGreaterThanOrEqual(4);
+      expect(p.every(n=>Number.isFinite(n) && Math.abs(n)<24000)).toBe(true);
+    }
+  }
+});
+it('adds indexed landmark trim only for the matching tile revision', () => {
+  for (const [key,z] of [['b-1_-2',1500],['b-1_0',-500]] as const) {
+    expect(landmarkTrim('other',key,-500,z)).toBeUndefined();
+    const mesh = landmarkTrim('bbfa9d42e2',key,-500,z)!;
+    expect(mesh.p.length).toBe(mesh.a.length);
+    expect(Math.max(...mesh.i)).toBeLessThan(mesh.p.length/4);
+    expect(mesh.i.length%3).toBe(0);
+  }
+});

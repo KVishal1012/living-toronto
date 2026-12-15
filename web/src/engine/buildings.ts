@@ -75,6 +75,29 @@ void main(){
   // Toronto's baked tower uses white structure, blue glass and a separate mast.
   // Use the high-precision relative height, independent of local terrain.
   ${CITY.id === 'toronto' ? `
+  if(st==5 && H>100. && !capped){
+    float pitch=3.4+r*.9;
+    float louver=1.-smoothstep(.08,.3+px,abs(mod(vH,pitch)-.5*pitch));
+    if(up<.32){
+      alb=mix(alb,mix(vec3(.14,.27,.33),vec3(.34,.36,.39),r2),.2);
+      alb*=1.-.35*louver;
+      emit*=1.-.7*louver;
+      if(vH>H-3.) emit+=uLamps*mix(vec3(.12,.33,.55),vec3(.53,.38,.18),r3);
+    } else {
+      vec2 bay=abs(mod(vP.xz,vec2(12.,16.))-vec2(6.,8.));
+      float grille=(1.-smoothstep(2.,3.+px,max(bay.x,bay.y)))*(.6+.3*cos(bay.y*5.));
+      alb=mix(alb,vec3(.08,.10,.13),grille);
+    }
+  }
+  if(abs(vA.y-11.)<.5 && distance(vW.xz,vec2(331.,1085.))<111.){
+    float seam=1.-smoothstep(.16,.55+px,abs(mod(dot(vW.xz,vec2(.94,-.34)),5.)-2.5));
+    if(up>.32) alb=vec3(.54,.56,.58)*(1.-.25*seam);
+    else {
+      alb=mix(alb,vec3(.10,.21,.28),.4);
+      emit+=uLamps*(vec3(.9,.045,.025)*smoothstep(8.,11.,vH)+vec3(.2,.26,.4)*seam);
+    }
+  }
+  if(tint==10) emit=vec3(.8,.61,.33)*uLamps;
   // Landmark treatments use the baked facade seed plus a local spatial guard.
   if(abs(vA.y-124.)<.5 && distance(vW.xz,vec2(-486.,1284.))<140. && up>.32 && vH>30.){
     vec2 roofUV=mat2(.95,.312,-.312,.95)*(vW.xz-vec2(-486.,1284.));

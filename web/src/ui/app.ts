@@ -1,4 +1,4 @@
-import { heightNote, routeAlerts, routeView } from '../live/toronto.ts';
+import { islandFerry, heightNote, routeAlerts, routeView } from '../live/toronto.ts';
 import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from '../../../shared/model.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
@@ -39,13 +39,13 @@ export class App {
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.title), this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': 'City activity' }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.toast);
-    this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { if (this.fleet.highlighted) this.routesReady(); this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
+    this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { if (this.fleet.highlighted) this.routesReady(); this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); if (this.fleet.highlighted) this.routesReady(); }); live.onEnv.push(() => this.renderMast());
     en.rig.onFollowLost = () => this.refreshPanel(true); addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
-    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { this.endFlight?.(); if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
   }
   private cineHold = 0; private opts: DisplayOptions;
   say(s: string) { this.toast.textContent = s; this.toast.classList.add('on'); clearTimeout((this.toast as any).t); (this.toast as any).t = setTimeout(() => this.toast.classList.remove('on'), 2800); }
-  private key(e: KeyboardEvent) { if ((e.target as HTMLElement).closest('input,textarea')) { if (e.key === 'Escape') this.close(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && this.opts.back()) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); this.toggle('search'); } else if (k === '?') this.toggle('about'); else if (k === 'l') this.toggle('layers'); else if (k === 'p') this.toggle('places'); else if (k === 't') this.toggle('time'); else if (k === 'm') this.setAmbient(!this.ambient); else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'u') this.underground(!this.fleet.xray); else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8); else if (k === 'escape') { if (this.ambient) this.setAmbient(false); else if (this.open) this.close(); else this.select(null); } }
+  private key(e: KeyboardEvent) { if ((e.target as HTMLElement).closest('input,textarea,select')) { if (e.key === 'Escape') this.close(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && this.endFlight) { this.endFlight(); return; } if (e.key === 'Escape' && this.opts.back()) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); this.toggle('search'); } else if (k === '?') this.toggle('about'); else if (k === 'l') this.toggle('layers'); else if (k === 'p') this.toggle('places'); else if (k === 't') this.toggle('time'); else if (k === 'm') this.setAmbient(!this.ambient); else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'u') this.underground(!this.fleet.xray); else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8); else if (k === 'escape') { if (this.ambient) this.setAmbient(false); else if (this.open) this.close(); else this.select(null); } }
   underground(on: boolean) { this.fleet.xray = on ? 1 : 0; this.say(on ? 'Underground view' : 'Surface view'); }
   // ------------------------------------------------------------ masthead
   private renderMast() {
@@ -82,10 +82,10 @@ export class App {
     this.refreshPanel(true);
   }
   follow() { if (this.sel?.t !== 'entity') return; const id = this.sel.id; this.en.rig.startFollow(() => this.fleet.pos(id)); if (this.en.rig.goal.dist > 5200) this.en.rig.goal.dist = 1900; this.refreshPanel(true); }
-  tick(now: number) { if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
+  tick(now: number) { if (now - this.routeTick > 10000) { this.routeTick = now; this.routesReady(); } if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
-    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else body = this.place(s);
+    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.fleet.tracks.get(s.id)?.e ?? this.live.entities.get(s.id); if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, 'No longer reporting.')); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else body = this.place(s);
     const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
@@ -174,32 +174,92 @@ export class App {
   // ------------------------------------------------------------ drawers
   toggle(id: string) { if (this.open === id) this.close(); else { this.close(); this.open = id; this.drawer.hidden = false; this.drawer.className = 'drawer d-' + id; document.getElementById('b-' + id)?.classList.add('on'); ({ search: () => this.renderSearch(), layers: () => this.renderLayers(), places: () => this.renderPlaces(), time: () => this.renderTime(), sources: () => void this.renderSources(), settings: () => this.renderSettings(), about: () => this.renderAbout() } as any)[id]?.(); } }
   close() { this.open = ''; this.drawer.hidden = true; this.drawer.replaceChildren(); document.querySelectorAll('.ib.on').forEach((b) => b.classList.remove('on')); (document.activeElement as HTMLElement)?.blur?.(); }
-  private ttcLines() {
-    const selected = this.fleet.highlighted;
-    const buttons = ['1', '2', '4', '5', '6'].filter(id => this.fleet.rail[id]).map(id => {
-      const line = this.fleet.rail[id];
-      return h('button', { class: selected === id ? 'on' : '', title: line.name, 'aria-pressed': String(selected === id),
-        onclick: () => {
-          this.fleet.highlightRoute(id === selected ? '' : id);
-          if (id !== selected) {
-            const bounds = routeView(line.lines, this.en.rig.cam.aspect);
-            if (bounds) this.en.rig.flyTo(bounds);
-          }
-          this.renderLayers();
-        } }, 'Line ' + id);
-    });
-    const alerts = this.clock.isLive && this.live.connected && this.live.health.get('ttc-alerts')?.state === 'ok' ? routeAlerts(this.live.events.values(), selected, this.clock.now()) : [];
-    const health = this.live.health.get('ttc-alerts');
-    const status = !this.clock.isLive ? 'Live alerts are hidden in playback.'
-      : !this.live.connected || health?.state !== 'ok' ? 'Current alert data unavailable.'
-      : alerts.length ? 'Reported service alerts' : 'No active alerts matched this line.';
-    return h('fieldset', { class: 'ttc-routes' }, h('legend', {}, 'TTC rail routes'),
-      h('p', { class: 'quiet' }, 'Scheduled paths from TTC GTFS. Select a line to highlight its route. Train positions and tunnel depths are not supplied.'),
-      h('div', { class: 'chips' }, ...buttons),
-      selected ? h('p', {}, this.fleet.rail[selected].name, ' · ', status) : null,
-      ...alerts.map(e => h('button', { class: 'ttc-notice', onclick: () => this.select({ t: 'event', id: e.id }, true) }, e.title)));
+  private pinSignature = '';
+  private placeTransitPins(stations: number[][], doors: number[][], alerts: number[][]) {
+    const signature = JSON.stringify([this.fleet.highlighted,stations,doors,alerts]);
+    if (signature === this.pinSignature) return;
+    this.pinSignature = signature;
+    this.fleet.markStops(stations,doors,alerts);
   }
-  routesReady() { if (this.open === 'layers') this.renderLayers(); }
+  private station = '';
+  private routeTick = 0;
+  private ttcLines() {
+    const fleet = this.fleet, data = fleet.transport, selected = fleet.highlighted;
+    const regional = !!data?.regional[selected];
+    const choose = (id: string) => {
+      this.station = '';
+      this.pinSignature = '';
+      fleet.highlightRoute(id);
+      const line = fleet.route(id);
+      const bounds = line && routeView(line.lines, this.en.rig.cam.aspect);
+      if (bounds) this.en.rig.flyTo(bounds);
+      this.renderLayers();
+      this.drawer.querySelector('select')?.focus({ preventScroll: true });
+    };
+    const menu = (name: string, first: string, entries: string[][], current: string, change: (id: string) => void) =>
+      h('select', { 'aria-label': name, onchange: (e: Event) => change((e.target as HTMLSelectElement).value) },
+        h('option', { value: '' }, first), ...entries.map(([id, label]) => h('option', { value: id, selected: id === current }, label)));
+    const routes = Object.entries(data?.regional ?? {}).map(([id,r]) => [id,(id.startsWith('GO-') ? 'GO · ' : '') + r.name]);
+    for (const [id,name] of Object.entries(data?.routes ?? {})) if (fleet.route(id)) routes.push([id, id + ' · ' + name]);
+    const { stations, station, ready, alerts } = this.transitState();
+    const locate = (x: number,z: number) => this.en.rig.flyTo({ x,z,dist: 620,tilt: 68 });
+    const tracks = [...fleet.tracks.values()].map(t => t.e);
+    const vehicles = tracks.filter(e => e.source === 'transit-ttc' && String(e.props.route) === selected);
+    const ferries = tracks.filter(e => e.kind === 'vessel' && islandFerry(e.label));
+    const follow = (id: string) => { this.close(); this.select({ t: 'entity', id }, true); this.follow(); };
+    const src = data?.sources[regional ? selected.split('-')[0] : 'TTC'];
+    const end = src?.end.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+    return h('fieldset', { class: 'ttc-routes' }, h('legend', {}, 'Transit explorer'),
+      h('div', { class: 'chips' }, ...['1','2','4','5','6'].filter(id => fleet.rail[id]).map(id =>
+        h('button', { 'aria-pressed': String(selected === id), onclick: () => choose(id === selected ? '' : id) }, 'Line ' + id))),
+      menu('Transit route','All routes · TTC, GO and UP',routes,selected,choose),
+      selected ? h('p', { class: 'quiet' }, 'Scheduled path', end ? ' · feed ends ' + end : '', regional ? ' · regional trains are schedule only.' :
+        !this.clock.isLive ? ' · live alerts hidden during playback.' : !ready ? ' · alerts unavailable.' :
+        alerts.length ? ' · orange marks located alerts.' : ' · no matching alerts.') : null,
+      alerts.length ? h('details', {}, h('summary', {}, 'Service alerts · ' + alerts.length),
+        ...alerts.map(e => h('button', { class: 'ttc-notice', onclick: () => { this.close(); this.select({ t: 'event', id: e.id }, true); } }, e.title))) : null,
+      stations.length ? menu('Station','Stations in white (' + stations.length + ')',stations.map(([id,s]) => [id,s.name]),this.station,id => {
+        this.station = id;
+        if (id && data) locate(...data.stations[id].at);
+        this.renderLayers();
+        this.drawer.querySelector<HTMLSelectElement>('select[aria-label="Station"]')?.focus();
+      }) : null,
+      station ? h('p', {}, station.entrances.length ? 'Entrances in turquoise' : 'No entrance coordinates supplied.') : null,
+      ...station?.entrances.map(([label,x,z]) => h('button',{class:'ttc-notice',onclick:()=>{ this.close(); locate(x,z); }},label)) ?? [],
+      selected && !regional ? menu('Follow vehicle', vehicles.length ? 'Follow a vehicle (' + vehicles.length + ')' : 'No vehicle reports for this route',
+        vehicles.map(e => [e.id, e.kind + ' · ' + e.id.split(':').pop()]),'',follow) : null,
+      selected ? h('button', {class:'ttc-notice', onclick:()=>this.close()},'View on map') : null,
+      h('details', {}, h('summary', {}, 'Toronto Islands ferries · ' + ferries.length),
+        h('p', {class:'quiet'}, 'Named vessel reports only. Coverage varies.'),
+        ...ferries.map(e => h('button',{class:'ttc-notice',onclick:()=>follow(e.id)},e.label))),
+      h('button', {class:'ttc-notice', onclick: async () => {
+        if (!this.clock.isLive) this.clock.goLive();
+        else {
+          await this.clock.refreshRange();
+          const {from,to} = this.clock.range;
+          if (to - from < 30000) return this.say('Waiting for recorded frames');
+          await this.clock.seek(Math.max(from,to-300000));
+        }
+        if (this.open === 'layers') this.renderLayers();
+      } }, this.clock.isLive ? 'Replay recent vehicles · up to 5 min' : 'Return to live'));
+  }
+  private transitState() {
+    const data = this.fleet.transport, selected = this.fleet.highlighted;
+    const regional = !!data?.regional[selected];
+    const stations = Object.entries(data?.stations ?? {}).filter(([,s]) => s.lines.includes(selected)).sort((a,b) => a[1].name.localeCompare(b[1].name));
+    const station = stations.find(([id]) => id === this.station)?.[1];
+    const ready = this.clock.isLive && this.live.connected && this.live.health.get('ttc-alerts')?.state === 'ok';
+    const alerts = ready && selected && !regional ? routeAlerts(this.live.events.values(), selected, this.clock.now()) : [];
+    this.placeTransitPins(stations.map(([,s]) => s.at), station?.entrances.map(([,x,z]) => [x,z]) ?? [],
+      alerts.flatMap(e => e.lat != null && e.lon != null ? [[toX(e.lon),toZ(e.lat)]] : []));
+    return { stations, station, ready, alerts };
+  }
+  routesReady() {
+    if (CITY.id !== 'toronto') return;
+    if (this.fleet.highlighted) this.transitState();
+    if (this.open === 'layers' && !this.drawer.contains(document.activeElement) && !this.drawer.querySelector('details[open]'))
+      this.drawer.querySelector('.ttc-routes')?.replaceWith(this.ttcLines());
+  }
   private renderLayers() { const gs = [...new Set(LAYERS.map((l) => l.group))]; const cnt = new Map<string, number>(); for (const e of this.live.entities.values()) { const l = layerOfEntity(e); if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1); } for (const e of this.live.events.values()) { const l = layerOfEvent(e); if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1); }
     this.drawer.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, 'Layers'), h('button', { onclick: () => { const any = LAYERS.some((l) => l.on); for (const l of LAYERS) l.on = !any; if (any) this.fleet.highlightRoute(''); this.layerChange(); this.renderLayers(); } }, LAYERS.some((l) => l.on) ? 'Clear' : 'All')), ...(CITY.id === 'toronto' ? [this.ttcLines()] : []), ...gs.map((g) => h('fieldset', {}, h('legend', {}, g), ...LAYERS.filter((l) => l.group === g).map((l) => { const c = cnt.get(l.id) ?? 0, dis = !c && !['traffic', 'clouds', 'radar'].includes(l.id); return h('label', { class: 'ly' + (dis ? ' none' : '') }, h('input', { type: 'checkbox', checked: l.on, onchange: (e: Event) => { l.on = (e.target as HTMLInputElement).checked; this.layerChange(); } }), l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17), h('span', {}, l.name, l.note ? h('em', {}, l.note) : null), h('b', {}, c ? c.toLocaleString() : '')); }))), h('fieldset', {}, h('legend', {}, 'View'), this.sw('Underground', !!this.fleet.xray, (v) => this.underground(v)), this.sw('Names', this.labelsOn(), (v) => this.setLabels(v)), this.sw('Trails', this.fleet.trails, (v) => (this.fleet.trails = v)), this.sw('Plain model', !!get('plain', false), (v) => { put('plain', v); this.hooks.plain(v); }))); }
   labelsOn: () => boolean = () => true; setLabels: (v: boolean) => void = () => {}; private layerChange() { saveLayers(); this.world.invalidate(); this.hooks.radar(); this.hooks.overlays?.(); this.renderFeed(); }
@@ -214,7 +274,47 @@ export class App {
     }; inp.addEventListener('input', run); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && first) { const f = first; this.close(); f(); } if (e.key === 'ArrowDown') { e.preventDefault(); out.querySelector('button')?.focus(); } }); this.drawer.replaceChildren(inp, out); run(); inp.focus();
   }
   // ------------------------------------------------------------ places
-  private renderPlaces() { this.renderViews(); this.renderTours(); }
+  private endFlight?: () => void;
+  private renderPlaces() {
+    this.renderViews(); this.renderTours();
+    if (CITY.id !== 'toronto') return;
+    const flight = (name: string, stops: number[]) => h('button', { onclick: () => {
+      this.endFlight?.();
+      this.select(null);
+      this.close();
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let index = 0, paused = reduced, timer = 0;
+      const label = h('span', { 'aria-live': 'polite' });
+      const back = h('button',{onclick:()=>show(index-1)},'Back');
+      const next = h('button',{onclick:()=>show(index+1)},'Next');
+      const play = h('button',{onclick:()=>{
+        paused = !paused;
+        if (paused) this.en.rig.snap({...this.en.rig.pose});
+        show(index);
+      }});
+      const bar = h('div',{id:'tourbar',role:'region','aria-label':name},label,back,play,next,
+        h('button',{onclick:()=>this.endFlight?.()},'End'));
+      const show = (i: number) => {
+        clearTimeout(timer);
+        const [title,pose] = VIEWS[stops[i]];
+        if (i !== index || !paused || !label.textContent) {
+          if (reduced) this.en.rig.snap(pose);
+          else this.en.rig.flyTo(pose,4.8);
+        }
+        index = i;
+        label.textContent = (i+1) + ' / ' + stops.length + ' · ' + title;
+        back.disabled = i === 0; next.disabled = i === stops.length-1;
+        play.textContent = paused ? 'Play' : 'Pause';
+        if (!paused) timer = window.setTimeout(()=>next.disabled ? this.endFlight?.() : show(i+1),8500);
+      };
+      this.endFlight = () => {
+        clearTimeout(timer); bar.remove(); this.en.rig.snap({...this.en.rig.pose}); this.endFlight = undefined;
+      };
+      document.body.append(bar); show(0); play.focus();
+    } }, name);
+    this.drawer.prepend(h('div',{class:'chips'}, flight('Skyline tour',[6,0,1,2,5,3]),flight('Harbour tour',[13,7,6,9,14])));
+  }
+
   private renderTours() {
     const T = this.hooks.tours; if (!T?.tours.length) return;
     this.drawer.append(h('div', { class: 'dh' }, h('h2', {}, 'Tours')), ...T.tours.map((t) => h('button', { class: 'near tour' + (T.current === t ? ' on' : ''), onclick: () => { this.close(); this.tour(t.id, 0); } }, h('span', {}, t.title), h('em', {}, `${t.stops.length} stops${t.stops.some((q) => q.a) ? ' · narrated' : ''}`))), h('p', { class: 'quiet' }, [...new Set(T.tours.map((t) => t.credit))].join(', ') + '.'));
