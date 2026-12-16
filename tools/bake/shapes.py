@@ -3,8 +3,9 @@
 bake.json:  "gtfs": ["https://.../gtfs.zip", ...]   (tools/bake/world.sh downloads them to .geo/<city>/misc/gtfs_<n>.zip)
 Rail, metro and tram routes are keyed by route_id, buses by their short name: a vehicle feed that reports the same
 route_id has its trains drawn on these lines."""
-import sys, os, re, json, csv, io, zipfile, gzip, collections, numpy as np, shapely
+import sys, os, re, math, json, csv, io, zipfile, gzip, pickle, collections, numpy as np, shapely
 from shapely.geometry import box
+from shapely import STRtree
 from scipy import ndimage
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
@@ -27,6 +28,38 @@ def height(x, n):
 
 LIMIT = box(X0 - 2000, N0 - 2000, X1 + 2000, N1 + 2000)
 rail, bus = {}, {}
+
+tunnel_geoms = []
+osm_pkl = os.path.join(GEO, 'osm', 'layers.pkl')
+if os.path.exists(osm_pkl):
+    try:
+        _L = pickle.load(open(osm_pkl, 'rb'))
+        tunnel_geoms = [r[0] for r in _L.get('rail', []) if r[3]]
+    except Exception:
+        tunnel_geoms = []
+tunnel_tree = STRtree(tunnel_geoms) if tunnel_geoms else None
+
+def densify_long(pts, max_step=25.0):
+    out = [pts[0]]
+    for a, b in zip(pts[:-1], pts[1:]):
+        L = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+        if L > max_step:
+            n = int(math.ceil(L / max_step))
+            for k in range(1, n):
+                out.append(a + (b - a) * (k / n))
+        out.append(b)
+    return np.asarray(out)
+
+def tunnel_flags(coords_x_n):
+    if not tunnel_tree:
+        return np.zeros(len(coords_x_n), int)
+    u = np.zeros(len(coords_x_n), int)
+    for idx, (px, pn) in enumerate(coords_x_n):
+        pt = shapely.Point(float(px), float(pn))
+        hits = tunnel_tree.query(pt.buffer(18.0), predicate='intersects')
+        if len(hits):
+            u[idx] = 1
+    return u
 
 def clip_ls(g):
     r = shapely.intersection(g, LIMIT)
@@ -63,8 +96,10 @@ def load_gtfs(zip_path):
         by_rd[key][sid] += 1
     want = collections.defaultdict(list)
     for (rname, d, rid), cnt in by_rd.items():
-        top_sid = cnt.most_common(1)[0][0]
-        want[top_sid].append((rname, int(d) if d.isdigit() else 0, rid))
+        mode = kind(routes[rid].get('route_type'))
+        limit = len(cnt) if mode == 'lightrail' else (4 if mode == 'bus' else 1)
+        for sid, _ in cnt.most_common(limit):
+            want[sid].append((rname, int(d) if d.isdigit() else 0, rid))
 
     pts = collections.defaultdict(list)
     for r in rd('shapes.txt'):
@@ -82,19 +117,30 @@ def load_gtfs(zip_path):
         x, n = fwd(a[:, 1], a[:, 2])
         raw = shapely.LineString(np.column_stack([x, n]))
         for seg in clip_ls(raw):
-            g = seg.simplify(4)
             for rname, d, rid in want[sid]:
-                if any(g.hausdorff_distance(o) < 40 for o in seen[rname, d]) or len(seen[rname, d]) >= 3:
+                r = routes[rid]; mode = kind(r.get('route_type'))
+                simp = 0.8 if mode == 'lightrail' else (1.5 if mode == 'bus' else 4.0)
+                g = seg.simplify(simp)
+                dedup_d = 25 if mode == 'lightrail' else 40
+                max_branches = 16 if mode == 'lightrail' else (4 if mode == 'bus' else 3)
+                if any(g.hausdorff_distance(o) < dedup_d for o in seen[rname, d]) or len(seen[rname, d]) >= max_branches:
                     continue
                 seen[rname, d].append(g)
-                r = routes[rid]; mode = kind(r.get('route_type'))
-                if mode != 'bus':
+                if mode == 'lightrail':
+                    p = densify_long(shapely.get_coordinates(g)[:, :2], 25.0)
+                    uu = tunnel_flags(p)
+                    yy = np.full(len(p), -1.0)
+                    col = '#' + r['route_color'] if re.fullmatch(r'[0-9A-Fa-f]{6}', r.get('route_color') or '') else DEFAULT[mode]
+                    R = rail.setdefault(rid, dict(color=col, name=r.get('route_long_name') or r.get('route_short_name') or rid, type=mode, lines=[]))
+                    R['lines'].append([round(float(val), 1) if idx < 3 else int(val) for row in zip(p[:, 0], -p[:, 1], yy, uu) for idx, val in enumerate(row)])
+                elif mode != 'bus':
                     m = max(2, int(g.length / 40) + 1)
                     p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m)))
                     yy = ndimage.gaussian_filter1d(height(p[:, 0], p[:, 1]) + 0.4, 1.5, mode='nearest')
+                    uu = tunnel_flags(p)
                     col = '#' + r['route_color'] if re.fullmatch(r'[0-9A-Fa-f]{6}', r.get('route_color') or '') else DEFAULT[mode]
                     R = rail.setdefault(rid, dict(color=col, name=r.get('route_long_name') or r.get('route_short_name') or rid, type=mode, lines=[]))
-                    R['lines'].append([round(float(val), 1) for row in zip(p[:, 0], -p[:, 1], yy, np.zeros(len(p), int)) for val in row])
+                    R['lines'].append([round(float(val), 1) if idx < 3 else int(val) for row in zip(p[:, 0], -p[:, 1], yy, uu) for idx, val in enumerate(row)])
                 else:
                     coords = shapely.get_coordinates(g)
                     L_ = []

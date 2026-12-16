@@ -7,7 +7,7 @@ RUN curl --retry 3 -fsSL "https://codeload.github.com/KVishal1012/living-toronto
     && tar -xzf /tmp/source.tar.gz --strip-components=1 && rm /tmp/source.tar.gz
 RUN npm ci && npm run build && npm prune --omit=dev
 # The installer verifies SHA-256 against cities/toronto/tiles.env before unpacking.
-RUN sh tools/get-city.sh && node -e "const m=require('./web/public/city/meta.json'); if(m.city!=='toronto'||m.v!=='bbfa9d42e2') process.exit(1)"
+RUN sh tools/get-city.sh && node -e "const m=require('./web/public/city/meta.json'); if(m.city!=='toronto'||m.v!=='f313c3890e') process.exit(1)"
 
 FROM node:22-bookworm-slim
 WORKDIR /app

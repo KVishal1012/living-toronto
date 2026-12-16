@@ -1,7 +1,7 @@
 // Stylized trim tied to the footprints and vertical datum of this specific bake.
 // Use the normal tile material so shadows, reflections, lighting and eviction agree.
 export function landmarkTrim(version: string, key: string, cx: number, cz: number) {
-  if (version !== 'bbfa9d42e2' || !['b-1_-2','b-1_0'].includes(key)) return;
+  if (version !== 'f313c3890e' || !['b-1_-2','b-1_0'].includes(key)) return;
   const p: number[] = [], a: number[] = [], indices: number[] = [];
   function vertex(x: number, y: number, z: number, tint: number) {
     p.push(Math.round((x-cx)*16), Math.round(y*16), Math.round((z-cz)*16), Math.round((y-83)*8));

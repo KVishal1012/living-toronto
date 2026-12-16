@@ -35,13 +35,13 @@ it('frames east-west lines farther out on phones', () => {
 });
 
 it('does not associate stale or unrelated building checks with a pick', () => {
-  expect(heightNote('bbfa9d42e2', 'b0_0:172', '', 180)).toContain('Height conflict');
-  expect(heightNote('bbfa9d42e2', 'b-1_0:14', 'Toronto City Hall', 100.5)).toContain('3786');
+  expect(heightNote('f313c3890e', 'b0_0:172', '', 180)).toContain('Height conflict');
+  expect(heightNote('f313c3890e', 'b-1_0:14', 'Toronto City Hall', 100.5)).toContain('3786');
   expect(heightNote('newer', 'b0_0:172', '', 180)).toContain('No feature-level');
-  expect(heightNote('bbfa9d42e2', 'b0_0:172', 'Another', 180)).toContain('No feature-level');
+  expect(heightNote('f313c3890e', 'b0_0:172', 'Another', 180)).toContain('No feature-level');
 });
 
-const pinned = tilesCity() === 'toronto' && JSON.parse(readFileSync(tilesDir() + '/meta.json', 'utf8')).v === 'bbfa9d42e2';
+const pinned = tilesCity() === 'toronto' && JSON.parse(readFileSync(tilesDir() + '/meta.json', 'utf8')).v === 'f313c3890e';
 describe.skipIf(!pinned)('Rogers Centre', () => {
   it.each(['b/-1_-2', 'm/-1_-2', 'l/-1_-1'])('removes only the overlapping glass extrusion in %s', file => {
     const data = gunzipSync(readFileSync(tilesDir() + '/' + file + '.bin.gz'));
@@ -51,7 +51,7 @@ describe.skipIf(!pinned)('Rogers Centre', () => {
     stadiumRoof('other', key, s as any);
     expect(s.i.length).toBe(indices.length);
     const retained = indices.filter((i: number) => s.a[4*i] !== 5 || s.a[4*i+1] !== 28 || s.a[4*i+2] !== 94);
-    stadiumRoof('bbfa9d42e2', key, s as any);
+    stadiumRoof('f313c3890e', key, s as any);
     expect(s.i.length).toBeLessThan(indices.length);
     expect(Buffer.from(s.i.buffer, s.i.byteOffset, s.i.byteLength).equals(Buffer.from(retained.buffer))).toBe(true);
     if (s.info) expect(s.info[118*7+5]).toBe(0);
@@ -84,7 +84,7 @@ it('links subway entrances and regional alignments to local station positions', 
 it('adds indexed landmark trim only for the matching tile revision', () => {
   for (const [key,z] of [['b-1_-2',1500],['b-1_0',-500]] as const) {
     expect(landmarkTrim('other',key,-500,z)).toBeUndefined();
-    const mesh = landmarkTrim('bbfa9d42e2',key,-500,z)!;
+    const mesh = landmarkTrim('f313c3890e',key,-500,z)!;
     expect(mesh.p.length).toBe(mesh.a.length);
     expect(Math.max(...mesh.i)).toBeLessThan(mesh.p.length/4);
     expect(mesh.i.length%3).toBe(0);

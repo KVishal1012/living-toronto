@@ -34,23 +34,33 @@ shapely.prepare(big_ocean)
 piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 20]
 log('water', len(ocean), len(inland), 'piers', len(piers))
 
-dtm = np.load(GEO + '/ras/dtm10f.npy'); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
-T10 = Affine(10, 0, GX0, 0, -10, N_END)
-wet_geoms = [g for g in ocean + [g for g, _ in inland] if not g.is_empty]
-wet = rasterize([(g, 1) for g in wet_geoms], out_shape=dtm.shape, transform=T10, dtype='u1', all_touched=True).astype(bool) if wet_geoms else np.zeros(dtm.shape, bool)
-pier_r = rasterize([(g, 1) for g in piers], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if piers else np.zeros_like(wet)
-wet &= ~pier_r
-dtm[pier_r & (dtm < 2.2)] = 2.6
-if wet.any() and (~wet).any():
-    idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
-    land10 = dtm[idx[0], idx[1]]
+if ONLY == 'ground' and os.path.exists(f'{OUT}/height.bin.gz'):
+    _h = gzip.open(f'{OUT}/height.bin.gz', 'rb').read()
+    if _h[:4] == b'LBH2':
+        _n = GH * GW
+        _z = np.frombuffer(_h, 'u1', _n, 4).astype('i4') | (np.frombuffer(_h, 'u1', _n, 4 + _n).astype('i4') << 8)
+        _d = ((_z >> 1) ^ -(_z & 1)).astype('i2').astype('i4')
+        HG = (np.cumsum(np.cumsum(_d).astype('i2').astype('i4').reshape(GH, GW), axis=1).astype('i2') / Q).astype('f4')
+    else:
+        HG = (np.frombuffer(_h, '<i2').reshape(GH, GW) / Q).astype('f4')
 else:
-    land10 = dtm.copy()
-land10 = ndimage.gaussian_filter(land10, 0.9)
-land10 = np.maximum(land10, 1.15)
-gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
-HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')
-HG = np.round(HG * Q) / Q
+    dtm = np.load(GEO + '/ras/dtm10f.npy'); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
+    T10 = Affine(10, 0, GX0, 0, -10, N_END)
+    wet_geoms = [g for g in ocean + [g for g, _ in inland] if not g.is_empty]
+    wet = rasterize([(g, 1) for g in wet_geoms], out_shape=dtm.shape, transform=T10, dtype='u1', all_touched=True).astype(bool) if wet_geoms else np.zeros(dtm.shape, bool)
+    pier_r = rasterize([(g, 1) for g in piers], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if piers else np.zeros_like(wet)
+    wet &= ~pier_r
+    dtm[pier_r & (dtm < 2.2)] = 2.6
+    if wet.any() and (~wet).any():
+        idx = ndimage.distance_transform_edt(wet, return_distances=False, return_indices=True)
+        land10 = dtm[idx[0], idx[1]]
+    else:
+        land10 = dtm.copy()
+    land10 = ndimage.gaussian_filter(land10, 0.9)
+    land10 = np.maximum(land10, 1.15)
+    gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
+    HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')
+    HG = np.round(HG * Q) / Q
 LOWG = ndimage.minimum_filter(ndimage.gaussian_filter(HG, 1), 13); LOWG = ndimage.gaussian_filter(LOWG, 4)
 log('height grid', HG.shape, float(HG.min()), float(HG.max()))
 def bil(G, x, n):
@@ -112,18 +122,74 @@ RUN = [(g, k, (float(w) if w.replace('.', '').isdigit() else (45 if k == 'runway
 rn_tree = STRtree([r[0] for r in RUN])
 log('roads', len(ROADS), 'rails', len(RAILS), 'runways', len(RUN))
 
-def profile(g, br, cl=3):
-    ll = g.length; m = max(2, int(math.ceil(ll / 8)) + 1); s = np.linspace(0, ll, m)
-    p = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); z = height(p[:, 0], p[:, 1])
-    if not br: return s, p, z
-    u = s / max(ll, 1e-6)
-    arch = np.sin(u * math.pi) * min(3.8 if cl <= 2 else 2.2, max(0.8, ll * 0.04))
-    return s, p, np.maximum(z + 0.6, z + arch)
-PROF = {}
+def _bridge_clearance(tag, item):
+    if tag == 't':
+        return 4.2
+    cl, lyr = item[1], max(1, item[5])
+    return min(9.0, max(5.2, lyr * 4.5)) if cl <= 1 else min(6.0, max(3.6, lyr * 3.0))
+
+_BR_ITEMS = []
 for i, r in enumerate(ROADS):
-    if r[4]: PROF[('r', i)] = list(profile(r[0], True, r[1]))
+    if r[4]:
+        _BR_ITEMS.append(('r', i, r[0], _bridge_clearance('r', r)))
 for i, r in enumerate(RAILS):
-    if r[2]: PROF[('t', i)] = list(profile(r[0], True, 2))
+    if r[2]:
+        _BR_ITEMS.append(('t', i, r[0], _bridge_clearance('t', r)))
+
+_EP_GRID = collections.defaultdict(list)
+_BR_EPS = {}
+for tag, i, g, H in _BR_ITEMS:
+    coords = shapely.get_coordinates(g)[:, :2]
+    if len(coords) < 2:
+        continue
+    e0, e1 = coords[0], coords[-1]
+    _BR_EPS[(tag, i)] = (e0, e1, H)
+    for ep in (e0, e1):
+        _EP_GRID[(int(round(ep[0] / 2.5)), int(round(ep[1] / 2.5)))].append((tag, i, ep, H))
+
+def _endpoint_profile(tag, i, ep, H):
+    cx, cy = int(round(ep[0] / 2.5)), int(round(ep[1] / 2.5))
+    cluster = []
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for ot, oi, oep, oH in _EP_GRID.get((cx + dx, cy + dy), ()):
+                if math.hypot(oep[0] - ep[0], oep[1] - ep[1]) <= 3.0:
+                    cluster.append((ot, oi, oep, oH))
+    connected = any((ot, oi) != (tag, i) for ot, oi, _, _ in cluster)
+    if connected:
+        deck_z = float(np.mean([float(height(oep[0], oep[1])) + oH for _, _, oep, oH in cluster]))
+        return True, deck_z
+    return False, float(height(ep[0], ep[1])) + 0.05
+
+PROF = {}
+for tag, i, g, H in _BR_ITEMS:
+    if (tag, i) not in _BR_EPS:
+        continue
+    e0, e1, _ = _BR_EPS[(tag, i)]
+    ll = g.length
+    m = max(2, int(math.ceil(ll / 8)) + 1)
+    s = np.linspace(0, ll, m)
+    p = shapely.get_coordinates(shapely.line_interpolate_point(g, s))[:, :2]
+    base_z = height(p[:, 0], p[:, 1])
+    z = base_z + H
+    conn0, z0_pin = _endpoint_profile(tag, i, e0, H)
+    conn1, z1_pin = _endpoint_profile(tag, i, e1, H)
+    ramp = min(ll * 0.4, 38.0)
+    if ramp > 0.1:
+        if not conn0:
+            t0_r = np.clip(s / ramp, 0.0, 1.0)
+            b0 = t0_r * t0_r * (3.0 - 2.0 * t0_r)
+            z = z0_pin * (1.0 - b0) + z * b0
+        if not conn1:
+            t1_r = np.clip((ll - s) / ramp, 0.0, 1.0)
+            b1 = t1_r * t1_r * (3.0 - 2.0 * t1_r)
+            z = z1_pin * (1.0 - b1) + z * b1
+    z[0], z[-1] = z0_pin, z1_pin
+    for _ in range(2):
+        if len(z) > 2:
+            z[1:-1] = 0.25 * z[:-2] + 0.5 * z[1:-1] + 0.25 * z[2:]
+    z[0], z[-1] = z0_pin, z1_pin
+    PROF[(tag, i)] = [s, p, z, shapely.LineString(p)]
 log('bridges', sum(1 for k in PROF if k[0] == 'r'), sum(1 for k in PROF if k[0] == 't'))
 
 # ------------------------------------------------------------------ mesh helpers
@@ -185,27 +251,42 @@ def densify(c, step):
     for k in range(len(d)):
         for j in range(1, n[k] + 1): out.append(c[k] + (c[k + 1] - c[k]) * (j / n[k]))
     return np.asarray(out)
-def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None):
+def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=None, hf=None, lift=0.0, cap_start=True, cap_end=True):
     if len(c) < 2: return
-    d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1]); ok = ln > 0.02
+    d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1])
+    ok = ln > (0.35 if len(c) > 2 else 0.02)
     if not ok.all():
-        keep = np.concatenate([[True], ok]); c, z = c[keep], z[keep]
+        keep = np.concatenate([[True], ok[:-1], [True]]) if len(c) > 2 else np.concatenate([[True], ok])
+        c, z = c[keep], z[keep]
         if len(c) < 2: return
         d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1])
+        ok2 = ln > 0.02
+        if not ok2.all():
+            keep2 = np.concatenate([[True], ok2]); c, z = c[keep2], z[keep2]
+            if len(c) < 2: return
+            d = np.diff(c, axis=0); ln = np.hypot(d[:, 0], d[:, 1])
     u = d / ln[:, None]; nrm = np.column_stack([-u[:, 1], u[:, 0]]); a = np.vstack([nrm[:1], nrm]); b = np.vstack([nrm, nrm[-1:]])
     m = a + b; ml = np.hypot(m[:, 0], m[:, 1]); m = np.where(ml[:, None] < 0.3, b, m / np.maximum(ml, 1e-6)[:, None])
-    k = np.clip(1 / np.maximum((m * b).sum(1), 0.5), 1, 1.8)[:, None]; hw = w / 2
+    k = np.clip(1 / np.maximum((m * b).sum(1), 0.55), 1, 1.45)[:, None]; hw = w / 2
     l, r = c + m * hw * k, c - m * hw * k; s = along0 + np.concatenate([[0], np.cumsum(ln)]); sv = np.mod(s, 8000) * 4
     if s[-1] - s[0] < 8000 and sv[-1] < sv[0]: sv = s * 4 - (s[0] // 8000) * 32000
     N = len(c); w8 = min(255, int(round(w * 4)))
-    v = np.empty((2 * N, 4)); v[0::2, :2] = l; v[1::2, :2] = r; v[0::2, 2] = v[1::2, 2] = z; v[0::2, 3] = v[1::2, 3] = sv
+    if hf is not None and not skirt:
+        zl = hf(l[:, 0], l[:, 1]) + lift
+        zr = hf(r[:, 0], r[:, 1]) + lift
+    else:
+        zl = zr = z
+    v = np.empty((2 * N, 4)); v[0::2, :2] = l; v[1::2, :2] = r; v[0::2, 2] = zl; v[1::2, 2] = zr; v[0::2, 3] = v[1::2, 3] = sv
     at = np.empty((2 * N, 4)); at[:] = [mat, 0, w8, info]; at[0::2, 1] = 0; at[1::2, 1] = 255
     i = np.arange(N - 1) * 2; idx = np.column_stack([i + 1, i + 3, i, i, i + 3, i + 2])
     mesh.add(v, at, idx)
     if cap:
-        for e, sg in ((0, -1), (N - 1, 1)):
+        for e, sg, do_cap in ((0, -1, cap_start), (N - 1, 1, cap_end)):
+            if not do_cap: continue
             dirv = u[0 if e == 0 else -1] * sg; nv = np.array([-dirv[1], dirv[0]]); th = np.linspace(0, math.pi, 5)
-            pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv)); V = np.column_stack([pts, np.full(5, z[e]), np.full(5, sv[e])])
+            pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv))
+            cz = (hf(pts[:, 0], pts[:, 1]) + lift) if (hf is not None and not skirt) else np.full(5, z[e])
+            V = np.column_stack([pts, cz, np.full(5, sv[e])])
             ac = np.tile([mat, 128, w8, info], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
             mesh.add(V, ac, [0, 1, 2, 0, 2, 3, 0, 3, 4])
     if skirt:
@@ -272,40 +353,46 @@ def ground_tile(tx, ty):
             drape(ov_, q, cells, ct, MAT[c], height, rnd=k % 256)
     rk = [k for k in rd_tree.query(bx.buffer(20), predicate='intersects')]
     surf = sorted([k for k in rk if not ROADS[k][4]], key=lambda k: (-ROADS[k][1], k))
+    def on_edge(pt):
+        return (abs(pt[0] - x0) < 0.05 or abs(pt[0] - (x0 + TILE)) < 0.05 or
+                abs(pt[1] - n0) < 0.05 or abs(pt[1] - (n0 + TILE)) < 0.05)
     def pieces(k):
         g = ROADS[k][0]
         for p in clip_lines(g, bx.buffer(0.01)):
-            c = densify(shapely.get_coordinates(p)[:, :2], 24); s0 = float(shapely.line_locate_point(g, shapely.points(c[0]))); yield c, s0
+            c = densify(shapely.get_coordinates(p)[:, :2], 8); s0 = float(shapely.line_locate_point(g, shapely.points(c[0]))); yield c, s0, not on_edge(c[0]), not on_edge(c[-1])
     P = {k: list(pieces(k)) for k in surf}
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]
         if cl in (2, 3, 4, 5) and not link:
-            for c, s0 in P[k]: ribbon(ov_, c, w + (3.6 if cl < 5 else 2.6), MAT['sidewalk'], height(c[:, 0], c[:, 1]))
+            for c, s0, cs, ce in P[k]: ribbon(ov_, c, w + (3.6 if cl < 5 else 2.6), MAT['sidewalk'], height(c[:, 0], c[:, 1]) + 0.02, hf=height, lift=0.02, cap_start=cs, cap_end=ce)
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
-        for c, s0 in P[k]: ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info, along0=s0)
+        for c, s0, cs, ce in P[k]: ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]) + 0.05, info, along0=s0, hf=height, lift=0.05, cap_start=cs, cap_end=ce)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
         if kd == 'taxiway':
-            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 24); ribbon(ov_, c, w, MAT['taxiway'], height(c[:, 0], c[:, 1]))
+            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 8); ribbon(ov_, c, w, MAT['taxiway'], height(c[:, 0], c[:, 1]) + 0.04, hf=height, lift=0.04)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
         if kd == 'runway':
-            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 24); ribbon(ov_, c, max(w, 30), MAT['runway'], height(c[:, 0], c[:, 1]), 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
+            for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 8); ribbon(ov_, c, max(w, 30), MAT['runway'], height(c[:, 0], c[:, 1]) + 0.04, 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), hf=height, lift=0.04)
     for k in rl_tree.query(bx, predicate='intersects'):
         g, kd, br, tn, nm, sv = RAILS[k]
         if br: continue
-        for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 24); ribbon(ov_, c, 3.0, MAT['rail'], height(c[:, 0], c[:, 1]), 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))))
+        for p in clip_lines(g, bx): c = densify(shapely.get_coordinates(p)[:, :2], 8); ribbon(ov_, c, 3.0, MAT['rail'], height(c[:, 0], c[:, 1]) + 0.08, 1 if kd in ('light_rail', 'tram') else 0, cap=False, along0=float(shapely.line_locate_point(g, shapely.points(c[0]))), hf=height, lift=0.08)
     for tag, arr, tree in (('r', ROADS, rd_tree), ('t', RAILS, rl_tree)):
         for k in tree.query(bx, predicate='intersects'):
             if (tag, k) not in PROF: continue
-            s, p, z = PROF[(tag, k)]; m = p[len(p) // 2]
-            if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
+            s, p, z, g_br = PROF[(tag, k)]
             if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
             else: w, mat, info, cl = 3.6, MAT['rail'], 0, 2
             sw_ = cl in (2, 3, 4, 5) and tag == 'r'
-            ribbon(st, p, w + (2.4 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06, cap=False, skirt=1.2 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
-            ribbon(st, p, w, mat, z + 0.05, info, cap=False)
+            for cp in clip_lines(g_br, bx.buffer(0.01)):
+                pc = densify(shapely.get_coordinates(cp)[:, :2], 8)
+                ds = [float(shapely.line_locate_point(g_br, shapely.points(q))) for q in pc]
+                pz = np.interp(ds, s, z)
+                ribbon(st, pc, w + (2.4 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], pz - 0.06, cap=False, skirt=1.2 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
+                ribbon(st, pc, w, mat, pz + 0.05, info, cap=False)
     S_ = {**secs('b', base, x0 + 500, n0 + 500), **secs('o', ov_, x0 + 500, n0 + 500), **secs('s', st, x0 + 500, n0 + 500), **secs('w', wa, x0 + 500, n0 + 500)}
     if not S_: return None
     write(f'{OUT}/g/{tx}_{ty}.bin', {}, S_)
@@ -334,7 +421,7 @@ def far_tile(tx, ty):
         if cl > 4: continue
         for p in clip_lines(g.simplify(4), bx):
             c = densify(shapely.get_coordinates(p)[:, :2], 125); z = height(c[:, 0], c[:, 1])
-            if ('r', k) in PROF: s, pp, zz = PROF[('r', k)]; z = np.maximum(z, np.interp([shapely.line_locate_point(g, shapely.points(q)) for q in c], s, zz))
+            if ('r', k) in PROF: s, pp, zz, _ = PROF[('r', k)]; z = np.maximum(z, np.interp([shapely.line_locate_point(g, shapely.points(q)) for q in c], s, zz))
             ribbon(ov_, c, w + (2.5 if cl < 4 else 1.0), mat, z, min(nl, 15) | (16 if one else 0), cap=False)
     for k in rl_tree.query(bx, predicate='intersects'):
         if RAILS[k][0].length < 40 or RAILS[k][5]: continue
@@ -369,88 +456,94 @@ def parse_num(s):
 CN_X, CN_N = (float(v) for v in fwd(-79.387057, 43.642566))
 CN_TX, CN_TY = int(math.floor(CN_X / TILE)), int(math.floor(CN_N / TILE))
 
-# OSM buildings lookup
 OB = []
-for g, btype, nm, ht, lv, rs in L.get('osm_building', []):
-    h = parse_num(ht)
-    fl = parse_num(lv)
-    if h is None and fl: h = fl * 3.2 + 1.2
-    OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or ''))
-OTREE = STRtree([x[1] for x in OB]) if OB else None
-
-# OSM 3D building:parts
+OTREE = None
 PARTS = []
-for g, tags in L.get('part', []):
-    if tags.get('building:part') in ('no', 'steps'): continue
-    h = parse_num(tags.get('height'))
-    fl = parse_num(tags.get('building:levels'))
-    if h is None and fl: h = fl * 3.3 + 1.0
-    if not h or h < 1.5 or h > 600: continue
-    mh = parse_num(tags.get('min_height'))
-    mfl = parse_num(tags.get('building:min_level'))
-    if mh is None and mfl: mh = mfl * 3.3
-    mh = float(np.clip(mh or 0.0, 0.0, h - 0.5))
-    rh = parse_num(tags.get('roof:height')) or 0.0
-    rs = (tags.get('roof:shape') or '').lower()
-    rd = parse_num(tags.get('roof:direction')) or 0.0
-    mat = (tags.get('building:material') or '').lower()
-    col = (tags.get('building:colour') or '').lower()
-    for p in polys(g):
-        pt = p.representative_point()
-        if math.hypot(pt.x - CN_X, pt.y - CN_N) < 36.0: continue
-        PARTS.append((p, pt, float(h), float(mh), float(rh), rs, float(rd), mat, col))
-PTREE = STRtree([x[1] for x in PARTS]) if PARTS else None
-
-# City of Toronto 2026 3D Massing heights (EPSG:3857 -> local)
-R_3857 = 20037508.34
-def merc_to_local(mx, my):
-    lon = np.asarray(mx) * (180.0 / R_3857)
-    lat = (2.0 * np.arctan(np.exp(np.asarray(my) * (math.pi / R_3857))) - math.pi / 2.0) * (180.0 / math.pi)
-    return fwd(lon, lat)
-
+PTREE = None
 MASS_H = np.zeros(0, 'f4')
 MTREE = None
 EXTRA_MASS = []
-mass_pq = os.path.join(GEO, 'misc', 'massing_2026.parquet')
-if os.path.exists(mass_pq):
-    mr = con.execute(f"select height, mx, my, wkb, max_area from '{mass_pq}'").fetchall()
-    if mr:
-        m_h = np.array([r[0] for r in mr], 'f4')
-        m_mx = np.array([r[1] for r in mr], 'f8')
-        m_my = np.array([r[2] for r in mr], 'f8')
-        m_x, m_n = merc_to_local(m_mx, m_my)
-        in_f = (m_x >= X0 - 50) & (m_x <= X1 + 50) & (m_n >= N0 - 50) & (m_n <= N1 + 50)
-        idx_f = np.where(in_f)[0]
-        MASS_H = m_h[idx_f]
-        m_x_f, m_n_f = m_x[idx_f], m_n[idx_f]
-        MTREE = STRtree(shapely.points(m_x_f, m_n_f))
-        EXTRA_MASS = [(int(i), float(m_x_f[j]), float(m_n_f[j]), float(MASS_H[j]), float(mr[int(i)][4]), mr[int(i)][3]) for j, i in enumerate(idx_f) if mr[int(i)][4] > 50 and MASS_H[j] > 16]
-        log('massing 2026 loaded', len(MASS_H), 'tall extras candidates', len(EXTRA_MASS))
-
-rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
-bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
-if len(bg):
-    bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
-cent = shapely.get_coordinates(shapely.centroid(bg)) if len(bg) else np.zeros((0, 2))
-bt = np.floor(cent / TILE).astype(int) if len(bg) else np.zeros((0, 2), int)
+rows = []
+bg = np.array([], dtype=object)
+cent = np.zeros((0, 2))
 BYT = collections.defaultdict(list)
-for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
-BAREA = shapely.area(bg) if len(bg) else np.zeros(0)
-
-# Add 2026 Massing tall buildings missing from Overture
+BAREA = np.zeros(0)
 EXTRA_BYT = collections.defaultdict(list)
-if EXTRA_MASS and len(cent):
-    ov_pt_tree = STRtree(shapely.points(cent[:, 0], cent[:, 1]))
-    for orig_i, mx_, mn_, mh_, ma_, mwkb in EXTRA_MASS:
-        if math.hypot(mx_ - CN_X, mn_ - CN_N) < 36.0: continue
-        if len(ov_pt_tree.query(shapely.Point(mx_, mn_).buffer(18.0), predicate='intersects')): continue
-        g = shapely.from_wkb(bytes(mwkb))
-        g = shapely.transform(g, lambda c: np.column_stack(merc_to_local(c[:, 0], c[:, 1])))
-        if not g.is_valid: g = g.buffer(0)
-        if g.is_empty or g.area < 40: continue
-        tx_, ty_ = int(math.floor(mx_ / TILE)), int(math.floor(mn_ / TILE))
-        EXTRA_BYT[(tx_, ty_)].append((g, mx_, mn_, mh_))
-log('overture buildings', len(rows), 'osm buildings', len(OB), 'osm parts', len(PARTS), 'massing extras', sum(len(v) for v in EXTRA_BYT.values()))
+def merc_to_local(mx, my):
+    lon = np.asarray(mx) * (180.0 / 20037508.34)
+    lat = (2.0 * np.arctan(np.exp(np.asarray(my) * (math.pi / 20037508.34))) - math.pi / 2.0) * (180.0 / math.pi)
+    return fwd(lon, lat)
+
+if ONLY != 'ground':
+    # OSM buildings lookup
+    for g, btype, nm, ht, lv, rs in L.get('osm_building', []):
+        h = parse_num(ht)
+        fl = parse_num(lv)
+        if h is None and fl: h = fl * 3.2 + 1.2
+        OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or ''))
+    OTREE = STRtree([x[1] for x in OB]) if OB else None
+
+    # OSM 3D building:parts
+    for g, tags in L.get('part', []):
+        if tags.get('building:part') in ('no', 'steps'): continue
+        h = parse_num(tags.get('height'))
+        fl = parse_num(tags.get('building:levels'))
+        if h is None and fl: h = fl * 3.3 + 1.0
+        if not h or h < 1.5 or h > 600: continue
+        mh = parse_num(tags.get('min_height'))
+        mfl = parse_num(tags.get('building:min_level'))
+        if mh is None and mfl: mh = mfl * 3.3
+        mh = float(np.clip(mh or 0.0, 0.0, h - 0.5))
+        rh = parse_num(tags.get('roof:height')) or 0.0
+        rs = (tags.get('roof:shape') or '').lower()
+        rd = parse_num(tags.get('roof:direction')) or 0.0
+        mat = (tags.get('building:material') or '').lower()
+        col = (tags.get('building:colour') or '').lower()
+        for p in polys(g):
+            pt = p.representative_point()
+            if math.hypot(pt.x - CN_X, pt.y - CN_N) < 36.0: continue
+            PARTS.append((p, pt, float(h), float(mh), float(rh), rs, float(rd), mat, col))
+    PTREE = STRtree([x[1] for x in PARTS]) if PARTS else None
+
+    # City of Toronto 2026 3D Massing heights (EPSG:3857 -> local)
+    mass_pq = os.path.join(GEO, 'misc', 'massing_2026.parquet')
+    if os.path.exists(mass_pq):
+        mr = con.execute(f"select height, mx, my, wkb, max_area from '{mass_pq}'").fetchall()
+        if mr:
+            m_h = np.array([r[0] for r in mr], 'f4')
+            m_mx = np.array([r[1] for r in mr], 'f8')
+            m_my = np.array([r[2] for r in mr], 'f8')
+            m_x, m_n = merc_to_local(m_mx, m_my)
+            in_f = (m_x >= X0 - 50) & (m_x <= X1 + 50) & (m_n >= N0 - 50) & (m_n <= N1 + 50)
+            idx_f = np.where(in_f)[0]
+            MASS_H = m_h[idx_f]
+            m_x_f, m_n_f = m_x[idx_f], m_n[idx_f]
+            MTREE = STRtree(shapely.points(m_x_f, m_n_f))
+            EXTRA_MASS = [(int(i), float(m_x_f[j]), float(m_n_f[j]), float(MASS_H[j]), float(mr[int(i)][4]), mr[int(i)][3]) for j, i in enumerate(idx_f) if mr[int(i)][4] > 50 and MASS_H[j] > 16]
+            log('massing 2026 loaded', len(MASS_H), 'tall extras candidates', len(EXTRA_MASS))
+
+    rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
+    bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
+    if len(bg):
+        bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
+    cent = shapely.get_coordinates(shapely.centroid(bg)) if len(bg) else np.zeros((0, 2))
+    bt = np.floor(cent / TILE).astype(int) if len(bg) else np.zeros((0, 2), int)
+    for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
+    BAREA = shapely.area(bg) if len(bg) else np.zeros(0)
+
+    # Add 2026 Massing tall buildings missing from Overture
+    if EXTRA_MASS and len(cent):
+        ov_pt_tree = STRtree(shapely.points(cent[:, 0], cent[:, 1]))
+        for orig_i, mx_, mn_, mh_, ma_, mwkb in EXTRA_MASS:
+            if math.hypot(mx_ - CN_X, mn_ - CN_N) < 36.0: continue
+            if len(ov_pt_tree.query(shapely.Point(mx_, mn_).buffer(18.0), predicate='intersects')): continue
+            g = shapely.from_wkb(bytes(mwkb))
+            g = shapely.transform(g, lambda c: np.column_stack(merc_to_local(c[:, 0], c[:, 1])))
+            if not g.is_valid: g = g.buffer(0)
+            if g.is_empty or g.area < 40: continue
+            tx_, ty_ = int(math.floor(mx_ / TILE)), int(math.floor(mn_ / TILE))
+            EXTRA_BYT[(tx_, ty_)].append((g, mx_, mn_, mh_))
+    log('overture buildings', len(rows), 'osm buildings', len(OB), 'osm parts', len(PARTS), 'massing extras', sum(len(v) for v in EXTRA_BYT.values()))
 
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
@@ -922,10 +1015,17 @@ def run(job):
     except Exception: print('ERR', job, traceback.format_exc()[-900:], flush=True); return k, None
 
 if __name__ == '__main__':
+    import glob
     jobs = []
     rng = [(tx, ty) for tx in range(TX0, TX1 + 1) for ty in range(TY0, TY1 + 1)]
     if ONLY == 'core': rng = [(x, y) for x, y in rng if -14 <= x <= 14 and -12 <= y <= 12]
-    jobs += [('b', *t) for t in rng] + [('g', *t) for t in rng]
+    if ONLY == 'ground':
+        for d in ('g', 'f'):
+            for old_f in glob.glob(f'{OUT}/{d}/*.bin.gz'):
+                os.remove(old_f)
+    else:
+        jobs += [('b', *t) for t in rng]
+    jobs += [('g', *t) for t in rng]
     fr = sorted({(math.floor(x / 4), math.floor(y / 4)) for x, y in rng}); jobs += [('f', *t) for t in fr]
     jobs.sort(key=lambda j: (abs(j[1]) + abs(j[2])) * (4 if j[0] == 'f' else 1))
     man = {'g': [], 'f': [], 'b': [], 'm': [], 'l': [], 't': []}; far = collections.defaultdict(list); tot = collections.Counter()
@@ -942,6 +1042,13 @@ if __name__ == '__main__':
                 if mn: man['m'].append((tx, ty))
                 if tn or ln: man['t'].append((tx, ty))
                 far[(math.floor(tx / 4), math.floor(ty / 4))] += keep
+    if ONLY == 'ground':
+        meta = json.load(open(f'{OUT}/meta.json', encoding='utf8'))
+        meta['tiles']['g'] = man['g']
+        meta['tiles']['f'] = man['f']
+        json.dump(meta, open(f'{OUT}/meta.json', 'w', encoding='utf8'), separators=(',', ':'))
+        log('done ground', dict(tot), {k: len(v) for k, v in meta['tiles'].items()})
+        sys.exit(0)
     for (tx, ty), items in far.items():
         B = BMesh(); ox, on = tx * 4000 + 2000, ty * 4000 + 2000
         for v, z0, sty, r, i, top, a, tint in items: B.add(v, z0, sty, r, i, top, ox, on, tint)
