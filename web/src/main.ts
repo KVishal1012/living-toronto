@@ -117,9 +117,21 @@ setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 
 // -------------------------------------------------------------- pointing at things
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
+let lastPick = { t: 0, x: 0, y: 0, id: '' }, lastTap = { t: 0, x: 0, y: 0 }, lastDbl = 0;
+const dblAt = (clientX: number, clientY: number) => {
+  const now = performance.now(); if (now - lastDbl < 400) return; lastDbl = now;
+  const [x, y] = at({ clientX, clientY } as MouseEvent);
+  const hit = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight, 28);
+  const prev = !hit && now - lastPick.t < 450 && Math.hypot(x - lastPick.x, y - lastPick.y) < 36 ? fleet.tracks.get(lastPick.id) : undefined;
+  const t = hit ?? prev;
+  if (t) { app.select({ t: 'entity', id: t.e.id }); app.ride(); return; }
+  const p = en.city.ground(en.rig.ray(clientX, clientY));
+  if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) });
+};
 canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
-canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.mpp < 5 ? en.rig.ray(e.clientX, e.clientY) : null, b = ray ? en.city.pick(ray) : null, f = ray ? future.pick(ray) : null; if (f && (!b || f.dist <= ray!.origin.distanceTo(b.point))) app.select({ t: 'building', name: f.m.n, x: (f.m.b[0] + f.m.b[2]) / 2, z: (f.m.b[1] + f.m.b[3]) / 2, top: f.m.b[5], base: f.m.b[4], kick: f.m.s ? 'Under construction' : 'Approved, not yet built', prov: future.credit ? `Form: ${future.credit}` : undefined, rec: { d: f.m.p } }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
-canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
+canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { lastPick = { t: performance.now(), x, y, id: t.e.id }; app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.mpp < 5 ? en.rig.ray(e.clientX, e.clientY) : null, b = ray ? en.city.pick(ray) : null, f = ray ? future.pick(ray) : null; if (f && (!b || f.dist <= ray!.origin.distanceTo(b.point))) app.select({ t: 'building', name: f.m.n, x: (f.m.b[0] + f.m.b[2]) / 2, z: (f.m.b[1] + f.m.b[3]) / 2, top: f.m.b[5], base: f.m.b[4], kick: f.m.s ? 'Under construction' : 'Approved, not yet built', prov: future.credit ? `Form: ${future.credit}` : undefined, rec: { d: f.m.p } }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
+canvas.addEventListener('dblclick', (e) => dblAt(e.clientX, e.clientY));
+canvas.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' || en.rig.wasDrag) return; const now = performance.now(), [x, y] = at(e); if (now - lastTap.t < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 28) { lastTap.t = 0; dblAt(e.clientX, e.clientY); } else lastTap = { t: now, x, y }; });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };
 }
