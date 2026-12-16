@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from '../../../server/src/core/load.ts';
 import type { AdapterContext } from '../../../server/src/core/adapter.ts';
 import { Intelligence } from '../../../server/src/intel/engine.ts';
 import { Store } from '../../../server/src/core/store.ts';
@@ -283,5 +286,21 @@ describe('enriched Toronto City Activity rules', () => {
     expect(obs.find((o) => o.id === 'bikeshare-pulse')?.text).toBe('Bike Share Toronto: 525 bikes available (105 e-bikes) across 105 stations.');
     expect(obs.find((o) => o.id === 'toronto-air')?.text).toBe('6 aircraft tracked around Toronto (2 near Billy Bishop), 1 descending.');
     expect(obs.find((o) => o.id === 'lake-now')?.text).toBe('Lake Ontario is 0.51 m above Chart Datum at Toronto Harbour (steady).');
+  });
+});
+
+describe('Lake Ontario shore mask and social media assets', () => {
+  it('ships non-empty lake-shore mask, social.jpg, and poster.jpg in static/', () => {
+    const staticDir = join(ROOT, 'cities/toronto/static');
+    for (const rel of ['lake-shore.png', 'lake-shore.json', 'media/social.jpg', 'media/poster.jpg']) {
+      expect(statSync(join(staticDir, rel)).size).toBeGreaterThan(0);
+    }
+    const meta = JSON.parse(readFileSync(join(staticDir, 'lake-shore.json'), 'utf8'));
+    expect(meta.x0).toBe(-24000);
+    expect(meta.z0).toBe(-21000);
+    expect(meta.w).toBe(46000);
+    expect(meta.h).toBe(34000);
+    expect(meta.nw).toBeGreaterThan(1000);
+    expect(meta.nh).toBeGreaterThan(1000);
   });
 });

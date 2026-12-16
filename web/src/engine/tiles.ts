@@ -61,6 +61,33 @@ export class City {
       const st = new THREE.DataTexture(new Uint8Array(b, 24), nw, nh, THREE.RedFormat); st.minFilter = st.magFilter = THREE.LinearFilter; st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping; st.needsUpdate = true;
       shore.uShore.value = st; shore.uShoreBox.value.set(x, z, w, hh);
     } catch { /* sea still renders, without depth tint */ }
+    try {
+      const lr = await fetch('/lake-shore.json');
+      if (lr.ok) {
+        const j = await lr.json();
+        const img = new Image();
+        img.src = '/lake-shore.png';
+        await img.decode();
+        const st = new THREE.Texture(img);
+        st.flipY = false; st.generateMipmaps = false;
+        st.minFilter = st.magFilter = THREE.LinearFilter;
+        st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping;
+        st.needsUpdate = true;
+        shore.uShore.value = st;
+        shore.uShoreBox.value.set(j.x0, j.z0, j.w, j.h);
+        U.uLakeOn.value = 1;
+        const sw = 230, sh = 170, cv = document.createElement('canvas');
+        cv.width = sw; cv.height = sh;
+        const cx = cv.getContext('2d');
+        if (cx) {
+          cx.drawImage(img, 0, 0, sw, sh);
+          const px = cx.getImageData(0, 0, sw, sh).data, sd = new Uint8Array(sw * sh);
+          for (let i = 0; i < sd.length; i++) sd[i] = px[i * 4];
+          this.shoreData = sd;
+          this.shoreBox = [j.x0, j.z0, j.w, j.h, sw, sh];
+        }
+      }
+    } catch { /* city has no lake-shore overlay */ }
     const sg = new THREE.PlaneGeometry(260000, 260000, 1, 1); sg.rotateX(-Math.PI / 2); { const a = sg.getAttribute('position'), q = new Float32Array(a.count * 4); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i), 0], i * 4); sg.setAttribute('pos4', new THREE.BufferAttribute(q, 4)); }
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 9; /* after the land, so hidden water costs nothing */ this.group.add(this.sea);
   }

@@ -2,11 +2,11 @@ services:
   - type: web
     name: living-toronto
     runtime: node
-    plan: free
+    plan: starter
     region: ohio
     repo: https://github.com/KVishal1012/living-toronto
     branch: main
-    autoDeployTrigger: "off"
+    autoDeployTrigger: "commit"
     buildCommand: npm ci --include=dev && npm run build && sh tools/get-city.sh && npm prune --omit=dev
     startCommand: mkdir -p data && node --import tsx server/src/main.ts
     healthCheckPath: /city/meta.json

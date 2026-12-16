@@ -1,3 +1,3 @@
 # Data sources
 
-This list now lives with the city it describes: [cities/boston/DATA_SOURCES.md](cities/boston/DATA_SOURCES.md).
+Toronto's data source registry lives in [`cities/toronto/registry/sources.json`](cities/toronto/registry/sources.json), and shared engine feeds live in [`registry/engine.json`](registry/engine.json).

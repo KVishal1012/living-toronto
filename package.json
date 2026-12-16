@@ -1,9 +1,9 @@
 {
-  "name": "living-boston",
+  "name": "living-toronto",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "A miniature Boston that runs on the real city's data.",
+  "description": "A live 3D miniature of Toronto driven by real-time city data.",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },

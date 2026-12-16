@@ -26,7 +26,7 @@ L = pickle.load(open(GEO + '/osm/layers.pkl', 'rb'))
 import duckdb
 con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
-ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean']
+ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean' or (r[0] == 'lake' and r[2] == 'Lake Ontario')]
 ocean = [g if g.is_valid else g.buffer(0) for g in ocean]
 inland = [(g, n) for g, w, n, s, td in L['water'] if g.area > 200 and w not in ('wastewater',)]
 big_ocean = shapely.union_all(ocean) if ocean else Polygon()
