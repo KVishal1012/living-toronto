@@ -250,7 +250,7 @@
     "coverage": "TTC Lines 1, 2, 4, 5 and 6",
     "auth": "none",
     "pricing": "free",
-    "rateLimit": "not published; alternating station probes every 15 s",
+    "rateLimit": "not published; round-robin station probes (~10 requests every 15 s)",
     "updateFrequency": "15 s",
     "observedLatency": null,
     "license": "Open Government Licence – Toronto & public TTC NTAS feed",

@@ -31,7 +31,7 @@ export const SUBWAY_LINES: Record<string, SubwayLineConfig> = {
     maxMinutes: 12,
     originName: 'Finch',
     destName: 'Vaughan Metropolitan Centre',
-    targetSpacingM: 3200,
+    targetSpacingM: 5500,
   },
   '2': {
     line: '2',
@@ -43,7 +43,7 @@ export const SUBWAY_LINES: Record<string, SubwayLineConfig> = {
     maxMinutes: 12,
     originName: 'Kipling',
     destName: 'Kennedy',
-    targetSpacingM: 3200,
+    targetSpacingM: 5200,
   },
   '4': {
     line: '4',
@@ -55,7 +55,7 @@ export const SUBWAY_LINES: Record<string, SubwayLineConfig> = {
     maxMinutes: 12,
     originName: 'Sheppard-Yonge',
     destName: 'Don Mills',
-    targetSpacingM: 1600,
+    targetSpacingM: 5000,
   },
   '5': {
     line: '5',
@@ -67,7 +67,7 @@ export const SUBWAY_LINES: Record<string, SubwayLineConfig> = {
     maxMinutes: 12,
     originName: 'Mount Dennis',
     destName: 'Kennedy',
-    targetSpacingM: 2800,
+    targetSpacingM: 4800,
   },
   '6': {
     line: '6',
@@ -79,7 +79,7 @@ export const SUBWAY_LINES: Record<string, SubwayLineConfig> = {
     maxMinutes: 12,
     originName: 'Humber College',
     destName: 'Finch West',
-    targetSpacingM: 2400,
+    targetSpacingM: 3800,
   },
 };
 
@@ -143,9 +143,11 @@ export interface TrackerState {
 }
 
 const NTAS_URL = 'https://ntas.ttc.ca/api/ntas/get-next-train-time/';
-const NTAS_CONCURRENCY = 6;
-const TRAIN_TTL_MS = 75_000;
-const ENTITY_EXPIRES_MS = 90_000;
+const NTAS_CONCURRENCY = 2;
+const NTAS_PAUSE_MS = 80;
+const PROBE_BATCHES = 4;
+const TRAIN_TTL_MS = 135_000;
+const ENTITY_EXPIRES_MS = 120_000;
 
 export function createTrackerState(): TrackerState {
   return { trains: new Map(), lastTickAt: 0, nextSeq: 1 };
@@ -242,6 +244,19 @@ export function selectProbeStations(stations: StationProj[], targetSpacingM: num
   const minS = pool[0].s;
   const maxS = pool[pool.length - 1].s;
   const span = Math.max(1, maxS - minS);
+  if (stations.length <= 5 && span < targetSpacingM * 0.6) {
+    const midS = (minS + maxS) / 2;
+    let best = pool[Math.floor(pool.length / 2)];
+    let bestScore = Infinity;
+    for (const st of pool) {
+      const score = Math.abs(st.s - midS) + (st.isInterchange ? 1200 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = st;
+      }
+    }
+    return [best];
+  }
   const steps = Math.max(1, Math.round(span / Math.max(1, targetSpacingM)));
   const selected = new Map<string, StationProj>();
 
@@ -250,8 +265,8 @@ export function selectProbeStations(stations: StationProj[], targetSpacingM: num
     let best: StationProj | null = null;
     let bestScore = Infinity;
     for (const st of pool) {
-      // Prefer non-interchange stations (2 platform codes vs 4) within 400 m of target spacing.
-      const score = Math.abs(st.s - target) + (st.isInterchange ? 400 : 0);
+      // Strongly prefer non-interchange stations (2 platform codes vs 4) within 1.2 km of target spacing.
+      const score = Math.abs(st.s - target) + (st.isInterchange ? 1200 : 0);
       if (score < bestScore) {
         bestScore = score;
         best = st;
@@ -261,6 +276,23 @@ export function selectProbeStations(stations: StationProj[], targetSpacingM: num
   }
 
   return [...selected.values()].sort((a, b) => a.s - b.s);
+}
+
+export interface ScheduledProbe {
+  line: string;
+  station: StationProj;
+}
+
+export function buildInterleavedSchedule(geoms: Map<string, LineGeometry>): ScheduledProbe[] {
+  const lists = [...geoms.entries()];
+  const maxLen = lists.reduce((m, [, g]) => Math.max(m, g.probes.length), 0);
+  const out: ScheduledProbe[] = [];
+  for (let i = 0; i < maxLen; i++) {
+    for (const [line, geom] of lists) {
+      if (i < geom.probes.length) out.push({ line, station: geom.probes[i] });
+    }
+  }
+  return out;
 }
 
 export function orientLine(
@@ -607,13 +639,22 @@ export function parseNtasRowsForLine(
   return out;
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  pauseMs: number,
+  signal: AbortSignal | undefined,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
   const results = new Array<R>(items.length);
   let idx = 0;
   async function worker() {
     while (idx < items.length) {
       const i = idx++;
       results[i] = await fn(items[i]);
+      if (pauseMs > 0 && idx < items.length && !signal?.aborted) {
+        await new Promise((r) => setTimeout(r, pauseMs));
+      }
     }
   }
   const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
@@ -622,6 +663,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 }
 
 let cachedGeoms: Map<string, LineGeometry> | null | undefined;
+let cachedSchedule: ScheduledProbe[] = [];
 const tracker = createTrackerState();
 let pollCount = 0;
 
@@ -629,32 +671,31 @@ let pollCount = 0;
 export default defineAdapter({
   id: 'ttc-subway',
   intervalMs: 15_000,
-  staleAfterMs: 90_000,
+  staleAfterMs: 120_000,
   async poll(ctx: AdapterContext) {
-    if (cachedGeoms === undefined) cachedGeoms = buildLineGeometry();
+    if (cachedGeoms === undefined) {
+      cachedGeoms = buildLineGeometry();
+      cachedSchedule = cachedGeoms ? buildInterleavedSchedule(cachedGeoms) : [];
+    }
     const geoms = cachedGeoms;
-    if (!geoms || geoms.size === 0) {
+    if (!geoms || geoms.size === 0 || !cachedSchedule.length) {
       ctx.setEntities([]);
       return;
     }
 
-    const coldStart = pollCount === 0;
-    const parity = pollCount % 2 === 1 ? 0 : 1;
+    const batch = pollCount % PROBE_BATCHES;
     pollCount++;
 
     const platformRequests = new Map<string, { code: string; refs: Array<{ line: string; station: StationProj }> }>();
-    for (const [line, geom] of geoms) {
-      for (let i = 0; i < geom.probes.length; i++) {
-        if (!coldStart && i % 2 !== parity) continue;
-        const st = geom.probes[i];
-        for (const code of st.platforms) {
-          let entry = platformRequests.get(code);
-          if (!entry) {
-            entry = { code, refs: [] };
-            platformRequests.set(code, entry);
-          }
-          entry.refs.push({ line, station: st });
+    for (let i = batch; i < cachedSchedule.length; i += PROBE_BATCHES) {
+      const { line, station } = cachedSchedule[i];
+      for (const code of station.platforms) {
+        let entry = platformRequests.get(code);
+        if (!entry) {
+          entry = { code, refs: [] };
+          platformRequests.set(code, entry);
         }
+        entry.refs.push({ line, station });
       }
     }
 
@@ -668,7 +709,7 @@ export default defineAdapter({
     const rawByLine = new Map<string, RawArrival[]>();
     for (const line of geoms.keys()) rawByLine.set(line, []);
 
-    const settled = await mapLimit(reqList, NTAS_CONCURRENCY, async (req) => {
+    const settled = await mapLimit(reqList, NTAS_CONCURRENCY, NTAS_PAUSE_MS, ctx.signal, async (req) => {
       try {
         const data = await ctx.json<unknown>(`${NTAS_URL}${encodeURIComponent(req.code)}`, { timeoutMs: 8000 });
         return { ok: true as const, req, data };

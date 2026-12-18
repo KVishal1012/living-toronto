@@ -343,12 +343,15 @@ describe('TTC subway and LRT estimation adapter', () => {
       const real = buildLineGeometry()!;
       expect([...real.keys()].sort()).toEqual(['1', '2', '4', '5', '6']);
       expect(real.get('6')!.len).toBeGreaterThan(9000);
+      let totalPlatforms = 0;
       for (const [line, g] of real) {
         const cfg = SUBWAY_LINES[line];
         const orig = g.stations.find((s) => s.name === cfg.originName)!;
         const dest = g.stations.find((s) => s.name === cfg.destName)!;
         expect(orig.s).toBeLessThan(dest.s);
+        totalPlatforms += g.probes.reduce((s, p) => s + p.platforms.length, 0);
       }
+      expect(totalPlatforms).toBeLessThanOrEqual(46);
     }
   });
 
@@ -429,16 +432,16 @@ describe('TTC subway and LRT estimation adapter', () => {
     );
     expect(active.filter((t) => t.dir === 0)).toHaveLength(1);
 
-    // Expired dir=1 train (>75s without update) and past-terminus dir=0 train are dropped cleanly
+    // Expired dir=1 train (>135s without update) and past-terminus dir=0 train are dropped cleanly
     const sPast = stepTracker(
       state,
       new Map([['1:0', [{ line: '1', dir: 0, s: 9980, nextStop: 'End', nextMin: 0, to: 'Vaughan' }]]]),
       geoms,
-      t0 + 96_000,
+      t0 + 150_000,
     );
     expect(sPast.find((t) => t.dir === 1)).toBeUndefined();
     train0.s = 9995;
-    const afterEnd = stepTracker(state, new Map(), geoms, t0 + 106_000);
+    const afterEnd = stepTracker(state, new Map(), geoms, t0 + 160_000);
     expect(afterEnd.find((t) => t.id === id0)).toBeUndefined();
   });
 
