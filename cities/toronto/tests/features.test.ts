@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from '../../../server/src/core/load.ts';
+import { ROOT, tilesDir } from '../../../server/src/core/load.ts';
 import type { AdapterContext } from '../../../server/src/core/adapter.ts';
 import { Intelligence } from '../../../server/src/intel/engine.ts';
 import { Store } from '../../../server/src/core/store.ts';
@@ -9,6 +9,17 @@ import type { Entity } from '../../../shared/model.ts';
 import { RULES } from '../rules.ts';
 import network from '../static/transport.json';
 import { parseNtasResponse, stopPredictions } from '../adapters/transit/_predictions.ts';
+import {
+  buildLineGeometry,
+  cleanDirectionText,
+  clusterObservations,
+  createTrackerState,
+  orientLine,
+  selectProbeStations,
+  stepTracker,
+  SUBWAY_LINES,
+  type StaticStation,
+} from '../adapters/transit/ttc-subway.ts';
 import { activeCnTowerLighting, parseCnTowerSchedule } from '../adapters/culture/cn-tower-lights.ts';
 import { cnTowerPalette } from '../../../web/src/live/toronto.ts';
 
@@ -302,5 +313,139 @@ describe('Lake Ontario shore mask and social media assets', () => {
     expect(meta.h).toBe(34000);
     expect(meta.nw).toBeGreaterThan(1000);
     expect(meta.nh).toBeGreaterThan(1000);
+  });
+});
+
+describe('TTC subway and LRT estimation adapter', () => {
+  it('picks the longest branch, orients origin->dest, and prefers non-interchange probes', () => {
+    const shortTurn = [0, 0, -1, 0, 2000, 0, -1, 0];
+    const reversedFull = [10000, 0, -1, 0, 5000, 0, -1, 0, 0, 0, -1, 0];
+    const stations: Record<string, StaticStation> = {
+      s0: { name: 'Humber College', at: [0, 0], lines: ['6'], platforms: ['1'] },
+      s1: { name: 'Midtown Transfer', at: [2550, 0], lines: ['1', '6'], platforms: ['2', '3', '4', '5'] },
+      s2: { name: 'Midtown Local', at: [2500, 0], lines: ['6'], platforms: ['6', '7'] },
+      s3: { name: 'East Local', at: [7500, 0], lines: ['6'], platforms: ['8', '9'] },
+      s4: { name: 'Finch West', at: [10000, 0], lines: ['1', '6'], platforms: ['10', '11'] },
+    };
+
+    const geom = orientLine([shortTurn, reversedFull], stations, SUBWAY_LINES['6'])!;
+    expect(geom).not.toBeNull();
+    expect(geom.len).toBeCloseTo(10000, 1);
+    const hum = geom.stations.find((s) => s.name === 'Humber College')!;
+    const fin = geom.stations.find((s) => s.name === 'Finch West')!;
+    expect(hum.s).toBeLessThan(fin.s);
+
+    const probes = selectProbeStations(geom.stations, 5000);
+    expect(probes.some((s) => s.name === 'Midtown Local')).toBe(true);
+    expect(probes.some((s) => s.name === 'Midtown Transfer')).toBe(false);
+
+    if (existsSync(join(tilesDir(), 'shapes.json'))) {
+      const real = buildLineGeometry()!;
+      expect([...real.keys()].sort()).toEqual(['1', '2', '4', '5', '6']);
+      expect(real.get('6')!.len).toBeGreaterThan(9000);
+      for (const [line, g] of real) {
+        const cfg = SUBWAY_LINES[line];
+        const orig = g.stations.find((s) => s.name === cfg.originName)!;
+        const dest = g.stations.find((s) => s.name === cfg.destName)!;
+        expect(orig.s).toBeLessThan(dest.s);
+      }
+    }
+  });
+
+  it('clusters multi-station NTAS arrival reports with higher weight on imminent arrivals', () => {
+    const cfg = SUBWAY_LINES['2']; // 8.9 m/s, maxMinutes 12, mergeDistM 750
+    // Suppose a dir=0 train is at s ~ 3940 m (s=4000-60 at A, 4 min from B@6076 -> 6076 - 2136 = 3940 m)
+    const obs = [
+      { stationS: 4000, stationName: 'Station A', dir: 0 as const, minutes: 0, to: cleanDirectionText('Eastbound to Kennedy', 'Line 2') },
+      { stationS: 6076, stationName: 'Station B', dir: 0 as const, minutes: 4, to: cleanDirectionText('Eastbound to Kennedy', 'Line 2') },
+      // Ignored: beyond maxMinutes and behind line origin
+      { stationS: 4000, stationName: 'Station A', dir: 0 as const, minutes: 15, to: 'Kennedy' },
+      { stationS: 200, stationName: 'Start', dir: 0 as const, minutes: 2, to: 'Kennedy' },
+    ];
+    const clustered = clusterObservations(obs, cfg, 26000);
+    const dir0 = clustered.get(0)!;
+    expect(dir0).toHaveLength(1);
+    expect(dir0[0]).toMatchObject({ nextStop: 'Station A', nextMin: 0, to: 'Kennedy' });
+
+    // Weight check: m=0 has weight 1.0, m=4 has weight 0.2. Place m=4 report +500m shifted -> weighted mean shifted ~83m, not 250m.
+    const biased = clusterObservations(
+      [
+        { stationS: 4060, stationName: 'Station A', dir: 0 as const, minutes: 0, to: 'Kennedy' }, // sObs = 4000
+        { stationS: 6636, stationName: 'Station B', dir: 0 as const, minutes: 4, to: 'Kennedy' }, // sObs = 4500
+      ],
+      cfg,
+      26000,
+    ).get(0)!;
+    expect(biased).toHaveLength(1);
+    expect(biased[0].s).toBeCloseTo((4000 * 1 + 4500 * 0.2) / 1.2, 1);
+  });
+
+  it('tracks trains monotonically without backward jitter and expires stale or past-terminus trains', () => {
+    const geom = orientLine(
+      [[0, 0, -1, 1, 10000, 0, -1, 1]],
+      {
+        a: { name: 'Finch', at: [0, 0], lines: ['1'], platforms: ['1', '2'] },
+        b: { name: 'Vaughan Metropolitan Centre', at: [10000, 0], lines: ['1'], platforms: ['3', '4'] },
+      },
+      SUBWAY_LINES['1'],
+    )!;
+    const geoms = new Map([['1', geom]]);
+    const state = createTrackerState();
+    const t0 = 1_700_000_000_000;
+
+    // Tick 1: spawn one dir=0 train at s=3000 and one dir=1 train at s=8000
+    let active = stepTracker(
+      state,
+      new Map([
+        ['1:0', [{ line: '1', dir: 0, s: 3000, nextStop: 'Mid', nextMin: 2, to: 'Vaughan' }]],
+        ['1:1', [{ line: '1', dir: 1, s: 8000, nextStop: 'Mid', nextMin: 2, to: 'Finch' }]],
+      ]),
+      geoms,
+      t0,
+    );
+    expect(active).toHaveLength(2);
+    const id0 = active.find((t) => t.dir === 0)!.id;
+
+    // Tick 2 (+10s): report quantizes behind sPred (3089m) at 3020m; must never move below prevS (3000m)
+    active = stepTracker(
+      state,
+      new Map([['1:0', [{ line: '1', dir: 0, s: 2950, nextStop: 'Mid', nextMin: 2, to: 'Vaughan' }]]]),
+      geoms,
+      t0 + 10_000,
+    );
+    const train0 = active.find((t) => t.id === id0)!;
+    expect(train0).toBeDefined();
+    expect(train0.s).toBeGreaterThanOrEqual(3000);
+
+    // Unmatched observation nearby within mergeDistM does not spawn a duplicate
+    active = stepTracker(
+      state,
+      new Map([['1:0', [
+        { line: '1', dir: 0, s: train0.s + 10, nextStop: 'Mid', nextMin: 1, to: 'Vaughan' },
+        { line: '1', dir: 0, s: train0.s + 300, nextStop: 'Mid2', nextMin: 2, to: 'Vaughan' },
+      ]]]),
+      geoms,
+      t0 + 20_000,
+    );
+    expect(active.filter((t) => t.dir === 0)).toHaveLength(1);
+
+    // Expired dir=1 train (>75s without update) and past-terminus dir=0 train are dropped cleanly
+    const sPast = stepTracker(
+      state,
+      new Map([['1:0', [{ line: '1', dir: 0, s: 9980, nextStop: 'End', nextMin: 0, to: 'Vaughan' }]]]),
+      geoms,
+      t0 + 96_000,
+    );
+    expect(sPast.find((t) => t.dir === 1)).toBeUndefined();
+    train0.s = 9995;
+    const afterEnd = stepTracker(state, new Map(), geoms, t0 + 106_000);
+    expect(afterEnd.find((t) => t.id === id0)).toBeUndefined();
+  });
+
+  it('registers ttc-subway in cities/toronto/registry/sources.json', () => {
+    const sources = JSON.parse(readFileSync(join(ROOT, 'cities/toronto/registry/sources.json'), 'utf8')) as Array<{ id: string; adapter: string }>;
+    const rec = sources.find((s) => s.id === 'ttc-subway');
+    expect(rec).toBeDefined();
+    expect(rec!.adapter).toBe('cities/toronto/adapters/transit/ttc-subway.ts');
   });
 });

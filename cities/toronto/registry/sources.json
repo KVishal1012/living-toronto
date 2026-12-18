@@ -240,6 +240,30 @@
     "adapter": "cities/toronto/adapters/transit/ttc-stations.ts"
   },
   {
+    "id": "ttc-subway",
+    "name": "TTC subway & LRT trains (NTAS estimated)",
+    "provider": "Toronto Transit Commission (TTC)",
+    "category": "transit",
+    "docs": "https://open.toronto.ca/dataset/ttc-routes-and-schedules/",
+    "endpoint": "https://ntas.ttc.ca/api/ntas/get-next-train-time/{stopCode}",
+    "dataType": "JSON NTAS next-train countdowns interpolated along GTFS rail shapes",
+    "coverage": "TTC Lines 1, 2, 4, 5 and 6",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not published; alternating station probes every 15 s",
+    "updateFrequency": "15 s",
+    "observedLatency": null,
+    "license": "Open Government Licence – Toronto & public TTC NTAS feed",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-17",
+      "result": "HTTP 200 JSON across Lines 1, 2, 4, 5 and 6"
+    },
+    "limitations": "Positions are estimated by interpolating live NTAS arrival countdowns along baked GTFS rail alignments rather than raw GPS.",
+    "adapter": "cities/toronto/adapters/transit/ttc-subway.ts"
+  },
+  {
     "id": "cn-tower-lights",
     "name": "CN Tower lighting schedule",
     "provider": "CN Tower",
