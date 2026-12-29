@@ -22,13 +22,40 @@ Built on Philip Anderson's [Living Boston](https://github.com/RealMithrandir/liv
 
 Every item shows its source, its age, and whether it is *observed, estimated, scheduled, historical*, or *simulated*.
 
+## Toronto data flow
+
+```mermaid
+flowchart TD
+    A["Toronto feed adapters"] --> B["Current city state"]
+    B --> C["Server-sent updates"]
+    C --> D["Three.js scene"]
+    B --> E["SQLite history"]
+    E --> F["Playback"]
+    G["Prebuilt Toronto tiles"] --> D
+```
+
+The arrows trace live updates and stored history. The tiles supply the backdrop. For a quick check, select a vehicle, inspect its source and age, then switch to playback with **T**. A moving marker alone cannot establish when a provider last reported a position.
+
+### Review the Toronto adaptation
+
+Start with [local feeds and rules](cities/toronto/), then compare the [shared architecture](ARCHITECTURE.md) with [source attribution](DATA_SOURCES.md). The project builds on Living Boston. City-specific data belongs in the city pack so changes to the shared renderer can be tested across cities.
+
+After installing dependencies, run these checks from the repository root.
+
+```sh
+CITY=toronto npm run typecheck
+CITY=toronto npm test
+```
+
+The [unit tests](tests/units.test.ts) distinguish a temperature from a change in temperature. Freezing is 32 °F, but a rise of 5 °C is a rise of 9 °F. Both display modes must preserve a zero change.
+
 ## Run it
 
 Needs Node 22.12 or newer (Node 20.19+ also works).
 
 ```sh
 git clone https://github.com/KVishal1012/living-toronto && cd living-toronto
-npm install
+npm ci
 CITY=toronto sh tools/get-city.sh   # downloads pinned Toronto tiles, checksum verified
 CITY=toronto npm run build
 CITY=toronto npm start               # http://localhost:8787
