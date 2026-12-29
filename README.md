@@ -1,5 +1,7 @@
 # Living Toronto
 
+![City feeds to Live state to 3D scene](docs/overview.svg)
+
 **A live 3D miniature of Toronto driven by real-time city data.** TTC buses and streetcars move along their routes, flights approach Pearson and Billy Bishop, ships cross Toronto Harbour, Lake Ontario's gauge sets the water level, and the CN Tower glows with tonight's lighting schedule.
 
 **See it live: [living-toronto.onrender.com](https://living-toronto.onrender.com)**
