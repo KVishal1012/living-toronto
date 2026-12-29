@@ -2,6 +2,7 @@
 # never poll them, and the image is started with every feed switched off.
 name: check
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -19,6 +20,8 @@ jobs:
       list: ${{ steps.find.outputs.list }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: find
         run: echo "list=$(ls cities/*/city.json | sed 's#cities/\(.*\)/city.json#\1#' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
 
@@ -40,11 +43,14 @@ jobs:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm ls --depth=0
       - name: Types
         run: npm run typecheck
       - name: Tests (the engine's, and this city's)
@@ -61,6 +67,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Shell scripts parse
         run: for f in tools/*.sh tools/bake/*.sh deploy/*.sh cities/*/bake.sh; do [ -f "$f" ] || continue; sh -n "$f" || { echo "::error file=$f::does not parse"; exit 1; }; done
       - name: Bake scripts compile
@@ -74,15 +82,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Build the image
-        run: docker build -t living-city-ci .
+        run: docker build --build-arg CITY=toronto -t living-city-ci .
       - name: It starts and serves the page, with every feed switched off
         run: |
           docker run -d --name app --read-only --tmpfs /tmp:size=32m --tmpfs /app/data:uid=1000,gid=1000 -e DISABLE_ADAPTERS=. -p 127.0.0.1:8787:8787 living-city-ci
           for i in $(seq 1 30); do curl -fsS localhost:8787/api/health >/dev/null 2>&1 && break; sleep 2; done
           curl -fsS localhost:8787/api/health | tee health.json; echo
           node -e "const h=require('./health.json'); if (h.sources.total !== 0) { console.error('feeds were not switched off'); process.exit(1); }"
-          curl -fsS localhost:8787/ | grep -q '<title>Living Boston</title>'
+          curl -fsS localhost:8787/ | grep -q '<title>Living Toronto</title>'
           test "$(curl -fsS --compressed localhost:8787/api/sources | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).length>100?'ok':'few'))")" = ok
           if docker logs app 2>&1 | grep -iE "failed to load|duplicate adapter|has no registry record"; then echo "::error::the server logged a loading problem"; exit 1; fi
       - if: always()
