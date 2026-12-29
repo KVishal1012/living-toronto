@@ -14,6 +14,12 @@ const at = (u: Awaited<ReturnType<typeof units>>, t: number) => ({
 
 describe('units', () => {
   afterEach(() => { vi.doUnmock('../shared/city.ts'); vi.resetModules(); });
+  it('converts temperature changes without adding the Fahrenheit offset', async () => {
+    const us = await units('us');
+    expect([us.temp(0), us.tempDiff(0), us.tempDiff(5)]).toEqual(['32°', '0°', '9°']);
+    const metric = await units('metric');
+    expect([metric.temp(0), metric.tempDiff(0), metric.tempDiff(5)]).toEqual(['0°', '0°', '5°']);
+  });
   it('accepts "us" and "metric" only', () => {
     expect(() => check({ ...CITY, units: 'metric' }, CITY.id)).not.toThrow();
     expect(() => check({ ...CITY, units: 'imperial' }, CITY.id)).toThrow(/units/);
