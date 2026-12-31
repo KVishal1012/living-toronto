@@ -41,7 +41,7 @@ node --input-type=module <<'JS'
 import { readFileSync } from 'node:fs'
 const sources = JSON.parse(readFileSync('cities/toronto/registry/sources.json', 'utf8'))
 const sample = sources.find(s => s.id === 'transit-ttc').tested
-const counts = sample.result.replaceAll(',', '').match(/(\d+) vehicles\s+(\d+) matched/)
+const counts = sample.result.replaceAll(',', '').match(/(\d+) vehicles;?\s+(\d+) matched/)
 if (!counts) throw Error('Review the updated TTC sample format')
 const [, total, matched] = counts.map(Number)
 console.log(sample.at, total - matched, 'unmatched', (100 * matched / total).toFixed(1) + '% matched')
