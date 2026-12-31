@@ -28,6 +28,26 @@ flowchart LR
 
 I adapted the original Living Boston project for Toronto using local geometry, transit feeds and harbour conditions. The city model includes a 553 m CN Tower. Smooth motion between updates can represent an estimate, so check the source time before interpreting a position.
 
+## Checking a transit feed
+
+![The recorded TTC sample matched 1,592 of 1,813 vehicles to routes, leaving 221 unmatched.](docs/route-matching.svg)
+
+For Toronto, I paired bus and streetcar positions with a static route file. The [source registry](cities/toronto/registry/sources.json) records a **14 December 2026** sample. The 223 matched streetcars are already included in the 1,592 matches. This check measures route matching, not service reliability. Subway positions are outside this feed.
+
+Recalculate the recorded result from the repository root without contacting a live service. The command reads the saved test summary. It does not replay the original vehicle feed.
+
+```sh
+node --input-type=module <<'JS'
+import { readFileSync } from 'node:fs'
+const sources = JSON.parse(readFileSync('cities/toronto/registry/sources.json', 'utf8'))
+const sample = sources.find(s => s.id === 'transit-ttc').tested
+const counts = sample.result.replaceAll(',', '').match(/(\d+) vehicles\s+(\d+) matched/)
+if (!counts) throw Error('Review the updated TTC sample format')
+const [, total, matched] = counts.map(Number)
+console.log(sample.at, total - matched, 'unmatched', (100 * matched / total).toFixed(1) + '% matched')
+JS
+```
+
 ## What it does
 
 - **A 3D Toronto.** City of Toronto 2026 3D Massing, OpenStreetMap 3D building parts, Overture Maps, and open elevation data across Greater Toronto — including a multi-part 553.3 m CN Tower, Rogers Centre, Union Station, and Toronto Islands.
