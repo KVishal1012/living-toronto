@@ -12,6 +12,22 @@ Built on Philip Anderson's [Living Boston](https://github.com/RealMithrandir/liv
 |---|---|
 | ![Toronto Harbour, Toronto Islands, and Billy Bishop Airport](docs/media/toronto/harbour.jpg) | ![Downtown Toronto and CN Tower at night with harbour reflections](docs/media/toronto/night.jpg) |
 
+## From city feeds to the scene
+
+Select a vehicle to inspect its source and age. Compare that timestamp with a station departure. One can describe a measured position while the other describes a scheduled event.
+
+```mermaid
+flowchart LR
+  A[Transit and aircraft feeds] --> B[Position and time]
+  C[Lake gauge and weather] --> D[Environmental conditions]
+  B --> E[3D Toronto scene]
+  D --> E
+  F[Building and route geometry] --> E
+  E --> G[Inspect source and age]
+```
+
+I adapted the original Living Boston project for Toronto using local geometry, transit feeds and harbour conditions. The city model includes a 553 m CN Tower. Smooth motion between updates can represent an estimate, so check the source time before interpreting a position.
+
 ## What it does
 
 - **A 3D Toronto.** City of Toronto 2026 3D Massing, OpenStreetMap 3D building parts, Overture Maps, and open elevation data across Greater Toronto — including a multi-part 553.3 m CN Tower, Rogers Centre, Union Station, and Toronto Islands.
